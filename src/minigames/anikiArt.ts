@@ -84,7 +84,7 @@ export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r) {
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(196, G + 3, 140, 6, 0, 0, 7); c.fill();
 
   // ---- longue queue de cheval (cheveux très longs attachés), posée au sol derrière la tête
-  const hx = HEAD.x + 2, hy = G - 21;
+  const hx = HEAD.x + 2, hy = G - 13; // hy : niveau de l'attache de la queue de cheval
   c.beginPath();
   c.moveTo(hx - 13, hy - 10);
   c.bezierCurveTo(hx - 24, hy - 14, hx - 30, G - 22, hx - 28, G - 9);          // descend derrière la tête
@@ -100,7 +100,7 @@ export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r) {
   c.strokeStyle = 'rgba(160,145,200,.4)'; c.lineWidth = 1.2;
   for (let k2 = 0; k2 < 3; k2++) { c.beginPath(); c.moveTo(hx - 15 - k2, hy - 7 + k2 * 2); c.bezierCurveTo(hx - 26 - k2, hy - 2, hx - 30, G - 12 + k2, hx - 44 - k2 * 4, G - 9 + k2); c.bezierCurveTo(hx - 56, G - 7 + k2, hx - 64, G - 6, hx - 74 + k2 * 3, G - 7); c.stroke(); }
   // élastique
-  c.beginPath(); c.ellipse(hx - 15, hy - 6, 3.4, 4.6, -0.5, 0, 7); c.fillStyle = '#c1121f'; c.fill(); line(1.2);
+  c.beginPath(); c.ellipse(hx - 17, hy - 3, 3.4, 4.6, -0.3, 0, 7); c.fillStyle = '#c1121f'; c.fill(); line(1.2);
   // ---- jambes en jean (allongées), ceinture, coutures, poche, pli du genou
   c.beginPath();
   c.moveTo(194, G - 23); c.quadraticCurveTo(240, G - 25, 262, G - 19); c.lineTo(290, G - 16);
@@ -174,49 +174,51 @@ export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r) {
   c.strokeStyle = OUT; c.lineWidth = 1.1;
   for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(194 + i * 1.8, G - 12); c.lineTo(196 + i * 1.8, G - 6); c.stroke(); }
 
-  // ---- tête : visage de face, droit, posé au sol (il dort)
-  // cou / épaule qui relie la tête au torse
-  c.beginPath(); c.moveTo(hx + 6, G - 10); c.quadraticCurveTo(hx + 16, G - 16, hx + 24, G - 14); c.lineTo(hx + 24, G - 1); c.lineTo(hx + 6, G - 1); c.closePath();
-  c.fillStyle = SKIN_D; c.fill(); line(1.8);
-  c.save();
-  c.translate(hx, hy);
-  // oreilles
-  for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(sx * 18, 2, 4, 6, 0, 0, 7); c.fillStyle = SKIN_D; c.fill(); line(1.6); }
-  // visage
-  c.beginPath(); c.ellipse(0, 1, 17, 20, 0, 0, 7);
-  const fg = c.createRadialGradient(-5, -4, 2, 0, 2, 22); fg.addColorStop(0, '#ffe3c6'); fg.addColorStop(1, '#e9b58c');
-  c.fillStyle = fg; c.fill(); line(2.2);
-  // cheveux plaqués en arrière (front dégagé), tirés vers la queue de cheval
-  c.beginPath();
-  c.moveTo(-18, 2); c.quadraticCurveTo(-20, -20, 0, -22); c.quadraticCurveTo(20, -20, 18, 2);
-  c.quadraticCurveTo(15, -10, 9, -12); c.quadraticCurveTo(0, -14.5, -9, -12); c.quadraticCurveTo(-15, -10, -18, 2);
-  c.closePath(); c.fillStyle = '#120d0a'; c.fill(); line(1.6);
-  c.strokeStyle = 'rgba(160,145,200,.45)'; c.lineWidth = 1.1;
-  for (const dx of [-8, -2, 4, 10]) { c.beginPath(); c.moveTo(dx, -13); c.quadraticCurveTo(dx - 4, -18, dx - 9, -19); c.stroke(); }
-  // sourcils
-  c.strokeStyle = '#120d0a'; c.lineWidth = 2.4;
-  c.beginPath(); c.moveTo(-12, -4); c.quadraticCurveTo(-8, -6.5, -3, -5); c.stroke();
-  c.beginPath(); c.moveTo(12, -4); c.quadraticCurveTo(8, -6.5, 3, -5); c.stroke();
-  // yeux bridés fermés (il dort) + cils
-  c.strokeStyle = OUT; c.lineWidth = 1.9;
-  c.beginPath(); c.moveTo(-12, 1); c.quadraticCurveTo(-7.5, 3.5, -3, 0.5); c.stroke();
-  c.beginPath(); c.moveTo(12, 1); c.quadraticCurveTo(7.5, 3.5, 3, 0.5); c.stroke();
-  c.lineWidth = 1;
-  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const x = sx * (10 - i * 2.6); c.beginPath(); c.moveTo(x, 2.4); c.lineTo(x + sx * 0.6, 4.4); c.stroke(); }
-  // joues rosées
-  c.fillStyle = 'rgba(255,120,110,.35)';
-  c.beginPath(); c.ellipse(-10, 8, 4, 2.6, 0, 0, 7); c.fill();
-  c.beginPath(); c.ellipse(10, 8, 4, 2.6, 0, 0, 7); c.fill();
-  // nez
-  c.strokeStyle = 'rgba(120,70,45,.8)'; c.lineWidth = 1.4;
-  c.beginPath(); c.moveTo(-1.5, 5); c.quadraticCurveTo(0, 9, 2.2, 8.5); c.stroke();
-  // bouche : il dort la bouche entrouverte
-  c.beginPath(); c.ellipse(0, 14, 3, 2.2, 0, 0, 7); c.fillStyle = '#7a2a22'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.2; c.stroke();
-  c.fillStyle = '#ff8a8a'; c.beginPath(); c.ellipse(0, 15, 1.8, 0.9, 0, 0, 7); c.fill();
-  // petite bulle de sieste qui gonfle et dégonfle avec la respiration
-  const bub = 2.5 + Math.max(0, breath) * 3.5;
-  c.beginPath(); c.arc(6 + bub, 13, bub, 0, 7); c.fillStyle = 'rgba(200,235,255,.55)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1; c.stroke();
-  c.restore();
+  // ---- tête de profil (il est sur le dos) : nez vers le ciel, un seul œil, fermé et bridé
+  {
+    const x = hx, y = G - 18; // centre du crâne (posé au sol)
+    c.beginPath();
+    c.moveTo(x - 16, G - 1);                                         // arrière du crâne, au sol
+    c.bezierCurveTo(x - 22, y - 4, x - 18, y - 16, x - 7, y - 18);  // crâne → front
+    c.quadraticCurveTo(x - 1, y - 20, x + 3, y - 19);                // front
+    c.quadraticCurveTo(x + 5, y - 18.5, x + 6, y - 20);              // racine du nez
+    c.quadraticCurveTo(x + 8, y - 27, x + 11, y - 27);               // arête du nez (vers le haut)
+    c.quadraticCurveTo(x + 13, y - 26, x + 12.5, y - 21.5);          // bout du nez
+    c.quadraticCurveTo(x + 13, y - 20, x + 15, y - 19.5);            // dessous du nez → lèvre du haut
+    c.quadraticCurveTo(x + 16.5, y - 19, x + 16, y - 17.2);          // lèvre du haut
+    c.quadraticCurveTo(x + 17.5, y - 16.5, x + 17, y - 15);          // lèvre du bas
+    c.quadraticCurveTo(x + 21, y - 13, x + 20, y - 8);               // menton
+    c.quadraticCurveTo(x + 17, y - 3, x + 14, y - 2);                // mâchoire
+    c.quadraticCurveTo(x + 20, y - 1, x + 24, G - 14);               // cou → torse
+    c.lineTo(x + 24, G - 1);
+    c.closePath();
+    c.fillStyle = skinGrad(y - 27, G); c.fill(); line(2.2);
+    // cheveux plaqués en arrière vers la queue de cheval (côté sol / arrière du crâne)
+    c.beginPath();
+    c.moveTo(x - 16, G - 1);
+    c.bezierCurveTo(x - 22, y - 4, x - 18, y - 16, x - 7, y - 18);
+    c.quadraticCurveTo(x - 3, y - 19, x - 1, y - 18.6);              // racine des cheveux au front
+    c.bezierCurveTo(x - 9, y - 12, x - 10, y - 2, x - 6, G - 1);     // ligne des cheveux qui descend derrière l'oreille
+    c.closePath();
+    c.fillStyle = '#120d0a'; c.fill(); line(1.6);
+    c.strokeStyle = 'rgba(160,145,200,.45)'; c.lineWidth = 1.1;
+    for (const k of [0, 1, 2]) { c.beginPath(); c.moveTo(x - 3 - k * 3, y - 17 + k); c.quadraticCurveTo(x - 14 - k, y - 12 + k * 2, x - 16 + k, y - 1 + k); c.stroke(); }
+    // oreille
+    c.beginPath(); c.ellipse(x - 2, y - 2, 3.6, 5.4, 0.25, 0, 7); c.fillStyle = SKIN_D; c.fill(); line(1.4);
+    c.strokeStyle = 'rgba(120,70,40,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(x - 1.5, y - 2, 2, 0.6, 3.6); c.stroke();
+    // sourcil
+    c.strokeStyle = '#120d0a'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x + 0.5, y - 15.5); c.quadraticCurveTo(x + 4, y - 17, x + 7, y - 16); c.stroke();
+    // œil fermé et bridé : une fente qui remonte vers l'extérieur, avec des cils
+    c.strokeStyle = OUT; c.lineWidth = 1.9;
+    c.beginPath(); c.moveTo(x + 2, y - 11.5); c.quadraticCurveTo(x + 5, y - 10, x + 8.5, y - 12.5); c.stroke();
+    c.lineWidth = 1; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(x + 3.5 + i * 2, y - 10.6 - i * 0.4); c.lineTo(x + 3 + i * 2, y - 8.8 - i * 0.4); c.stroke(); }
+    // joue rosée, narine
+    c.fillStyle = 'rgba(255,120,110,.32)'; c.beginPath(); c.ellipse(x + 9, y - 7, 4.2, 2.6, 0.3, 0, 7); c.fill();
+    c.fillStyle = 'rgba(90,40,20,.6)'; c.beginPath(); c.ellipse(x + 11.8, y - 22.5, 1, 0.75, 0, 0, 7); c.fill();
+    // bulle de sieste à la bouche, qui gonfle avec la respiration
+    const bub = 2.5 + Math.max(0, breath) * 3.5;
+    c.beginPath(); c.arc(x + 18.5 + bub * 0.6, y - 18 - bub * 0.6, bub, 0, 7); c.fillStyle = 'rgba(200,235,255,.55)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1; c.stroke();
+  }
 
   // ---- « Z z z » animés : il dort profondément
   for (let i = 0; i < 3; i++) {
