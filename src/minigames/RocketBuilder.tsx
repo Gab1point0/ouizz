@@ -257,7 +257,13 @@ function drawFloor(c: C, f: Floor, bottomY: number, index: number, flash: boolea
     c.beginPath(); c.arc(cx, y + FH / 2, 5.5, 0, 7); c.fillStyle = '#5ec2ff'; c.fill();
     c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.arc(cx - 2, y + FH / 2 - 2, 1.8, 0, 7); c.fill();
   }
-  if (index === 0) { c.fillStyle = '#ffd23f'; c.font = '900 11px "Arial Black", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('EVAN', f.x + f.w / 2, y + FH / 2 + 1); }
+  if (index === 0) {
+    c.fillStyle = '#ffd23f'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    let size = 11;
+    c.font = `900 ${size}px "Arial Black", Arial, sans-serif`;
+    while (size > 6 && c.measureText("EVAN'S ROCKET").width > f.w - 10) { size -= 0.5; c.font = `900 ${size}px "Arial Black", Arial, sans-serif`; }
+    c.fillText("EVAN'S ROCKET", f.x + f.w / 2, y + FH / 2 + 1);
+  }
   if (flash) { c.fillStyle = 'rgba(255,240,150,.6)'; c.fillRect(f.x - 3, y - 3, f.w + 6, FH + 6); }
   c.restore();
 }
