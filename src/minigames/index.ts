@@ -9,6 +9,7 @@ import { FlapEmile } from './FlapEmile';
 import { CalculMental } from './CalculMental';
 import { BelosSpiders } from './BelosSpiders';
 import { AnikiJunior } from './AnikiJunior';
+import { RocketBuilder } from './RocketBuilder';
 
 export interface MinigameProps {
   /** heure (Date.now) de fin de la question : le jeu s'arrête juste avant et envoie le score */
@@ -72,6 +73,11 @@ export const MINIGAMES: MinigameDef[] = [
     id: 'aniki', name: 'NBA Aniki Junior Challenge', icon: '🏀', unit: '🏀', time: 45, Component: AnikiJunior,
     pitch: 'Au lance-pierre, tire le ballon pour qu’il rebondisse sur Junior (le gros ventre au smiley d’Aniki, allongé par terre) puis rentre dans le panier. 1 point par panier.',
     howTo: 'Tirez en arrière, lâchez : rebond sur Junior puis panier ! Sans Junior, ça compte pas.',
+  },
+  {
+    id: 'rocket', name: 'Evan Rocket Builder', icon: '🚀', unit: 'étages', time: 0, endless: true, Component: RocketBuilder,
+    pitch: 'Façon Stack : touche au bon moment pour empiler les étages de la fusée. Ce qui dépasse est coupé ; un raté et la fusée décolle. Le plus grand nombre d’étages gagne.',
+    howTo: 'Touchez au bon moment pour empiler les étages ! Un raté et la fusée décolle.',
   },
 ];
 
