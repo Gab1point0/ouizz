@@ -1,5 +1,5 @@
 // Grand écran de l'animateur : préparation, salle d'attente (QR code), questions, résultats, podium.
-import { musicKey, SlideMusicPlayer } from '../slideMusic';
+import { musicKey, sameMusic, SlideMusicPlayer } from '../slideMusic';
 import { QTitle } from '../minigames/Title';
 import { speak, stopSpeaking } from '../speech';
 import { Rich } from '../components/Rich';
@@ -210,6 +210,11 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   // ---- blind test YouTube : un seul lecteur, préchargé avant la question ----
   const isBlind = (x?: Question) => !!x && x.media?.kind === 'video' && !!x.media.audioOnly && !!youtubeId(x.media.src);
   const nextQ = s.idx + 1 < s.order.length ? game.qs[s.order[s.idx + 1]] : undefined;
+  // musique de la question suivante préchargée (sans jouer) pour démarrer pile au lancement
+  const upcomingMusic = s.phase !== 'podium' ? nextQ?.music : undefined;
+  const musicPlayers: { m: NonNullable<Question['music']>; active: boolean }[] = [];
+  if (slideMusic) musicPlayers.push({ m: slideMusic, active: true });
+  if (upcomingMusic && !sameMusic(upcomingMusic, slideMusic)) musicPlayers.push({ m: upcomingMusic, active: false });
   const blindQ = isBlind(q) && (s.phase === 'ready' || s.phase === 'question' || s.phase === 'reveal') ? q
     : (s.phase === 'lobby' || s.phase === 'reveal' || s.phase === 'leaderboard' || (s.phase === 'question' && !isBlind(q))) && isBlind(nextQ) ? nextQ : undefined;
   const blindPlay = !!blindQ && blindQ === q && (s.phase === 'question' || (s.phase === 'reveal' && !!q?.media?.revealVideo));
@@ -274,7 +279,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   return (
     <Styled look={look} attrs={{ 'data-phase': s.phase, 'data-qtype': q?.type }}>
       <ReactionsLayer items={reactions} />
-      {slideMusic && sound && <SlideMusicPlayer key={musicKey(slideMusic)} music={slideMusic} />}
+      {musicPlayers.map((x) => <SlideMusicPlayer key={musicKey(x.m)} music={x.m} active={x.active && sound} />)}
       {blindQ?.media && <BlindPlayer key={blindQ.id} media={blindQ.media} play={blindPlay} paused={s.phase === 'question' ? !!mediaPaused : false} restartKey={blindQ === q ? restartKey : 0} onState={setBlindState} />}
       {qrOpen && (
         <Modal onClose={() => setQrOpen(false)}>

@@ -22,7 +22,7 @@ export function ytEmbedUrl(media: Media, autoplay = true): string | null {
 export type PlayState = 'loading' | 'playing' | 'paused';
 
 /** Écoute les messages du lecteur YouTube (API iframe sans script) : état de lecture (-1, 0 fin, 1 lecture, 2 pause, 3 chargement, 5 prêt). */
-function useYouTubeEvents(frame: React.RefObject<HTMLIFrameElement | null>, onState: (yt: number) => void, onReady?: () => void) {
+export function useYouTubeEvents(frame: React.RefObject<HTMLIFrameElement | null>, onState: (yt: number) => void, onReady?: () => void) {
   const cb = useRef({ onState, onReady });
   cb.current = { onState, onReady };
   useEffect(() => {

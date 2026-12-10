@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { TRACKS } from './sfx';
 import type { SlideMusic } from './types';
 import { youtubeId } from './util';
+import { useYouTubeEvents } from './components/MediaPlayer';
 
 export const APP_TRACKS: { id: string; label: string }[] = [
   { id: 'calm', label: 'Calme' }, { id: 'party', label: 'Festive' }, { id: 'retro', label: 'Rétro 8-bit' }, { id: 'suspense', label: 'Suspense' },
@@ -27,46 +28,56 @@ export const audioUrl = (m: SlideMusic) => (m.kind === 'app' ? `./music/${TRACKS
 function ytLoopUrl(m: SlideMusic): string | null {
   const id = youtubeId(m.src);
   if (!id) return null;
-  const p = new URLSearchParams({ autoplay: '1', loop: '1', playlist: id, controls: '0', rel: '0', enablejsapi: '1', playsinline: '1' });
+  const p = new URLSearchParams({ autoplay: '0', loop: '1', playlist: id, controls: '0', rel: '0', enablejsapi: '1', playsinline: '1' });
   if (m.start) p.set('start', String(Math.round(m.start)));
   if (typeof location !== 'undefined') p.set('origin', location.origin);
   return `https://www.youtube.com/embed/${id}?${p}`;
 }
 
-/** Lecteur de la musique de la question (grand écran). Monté avec key={musicKey(...)} pour continuer d'une question à l'autre. */
-export function SlideMusicPlayer({ music }: { music: SlideMusic }) {
+/**
+ * Lecteur de la musique d'une question (grand écran), monté avec key={musicKey(...)}.
+ * active=false : préchargé sans jouer (musique de la question suivante) → au lancement de la question, il ne reste qu'à appuyer sur « lecture ».
+ * Même clé d'une question à l'autre = même lecteur : la musique continue sans recommencer.
+ */
+export function SlideMusicPlayer({ music, active }: { music: SlideMusic; active: boolean }) {
   const audio = useRef<HTMLAudioElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  const yt = useRef(-1);
   const vol = Math.max(0.05, Math.min(1, music.volume ?? 0.6));
+  const cmd = (func: string, args: unknown[] = []) => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+  useYouTubeEvents(frame, (st) => { yt.current = st; });
 
-  // fichier / morceau de l'appli : boucle avec fondu d'entrée
+  // fichier / morceau de l'appli : préchargé et calé sur le début dès le montage
   useEffect(() => {
     const a = audio.current;
     if (!a) return;
+    const seek = () => { if (music.start && a.duration > music.start) a.currentTime = music.start; };
+    if (a.readyState >= 1) seek(); else a.addEventListener('loadedmetadata', seek, { once: true });
+    a.load?.();
+  }, [music.src, music.start]);
+  // lecture (avec fondu) quand la question démarre, pause si on coupe le son
+  useEffect(() => {
+    const a = audio.current;
+    if (!a) return;
+    if (!active) { a.pause(); return; }
     a.volume = 0;
-    const start = () => {
-      if (music.start && a.duration > music.start) a.currentTime = music.start;
-      void a.play().catch(() => {});
-    };
-    if (a.readyState >= 1) start(); else a.addEventListener('loadedmetadata', start, { once: true });
+    void a.play().catch(() => {});
     let k = 0;
     const id = setInterval(() => { k = Math.min(1, k + 0.08); a.volume = vol * k; if (k >= 1) clearInterval(id); }, 60);
-    return () => { clearInterval(id); a.pause(); };
-  }, [music.src, music.start, vol]);
+    return () => clearInterval(id);
+  }, [active, vol]);
+  useEffect(() => () => { audio.current?.pause(); }, []);
 
-  // YouTube : volume réglé par l'API (on le renvoie quelques fois, le temps que le lecteur soit prêt)
+  // YouTube : lecteur chargé sans jouer ; on insiste sur « lecture » jusqu'à ce que ça joue vraiment
   useEffect(() => {
     if (music.kind !== 'youtube') return;
-    let n = 0;
-    const id = setInterval(() => {
-      const w = frame.current?.contentWindow;
-      w?.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
-      w?.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [Math.round(vol * 100)] }), '*');
-      w?.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
-      if (++n > 12) clearInterval(id);
-    }, 500);
+    if (!active) { cmd('pauseVideo'); return; }
+    const go = () => { cmd('setVolume', [Math.round(vol * 100)]); if (yt.current !== 1) cmd('playVideo'); };
+    go();
+    const id = setInterval(go, 600);
     return () => clearInterval(id);
-  }, [music.src, vol, music.kind]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, vol, music.kind]);
 
   if (music.kind === 'youtube') {
     const url = ytLoopUrl(music);
