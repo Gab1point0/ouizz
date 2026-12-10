@@ -3,7 +3,7 @@ import { QTitle } from '../minigames/Title';
 import { speak, stopSpeaking } from '../speech';
 import { Rich } from '../components/Rich';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { appUrl, Confetti, go, QR, ReactionsLayer, Timer, type FloatingReaction } from '../components/common';
+import { appUrl, Confetti, go, Modal, QR, ReactionsLayer, Timer, type FloatingReaction } from '../components/common';
 import { qlookOf, resolveLook, Styled } from '../style';
 import { MinigameStage, Results, StageAnswers, StageMedia } from '../components/results';
 import { MediaView } from '../components/MediaPlayer';
@@ -128,6 +128,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [showAnswer, setShowAnswer] = useState(false);
   const [sound, setSound] = useState(game.s.settings.sounds);
+  const [qrOpen, setQrOpen] = useState(false);
   const reportSaved = useRef(false);
   const s = game.s;
   const q = game.question;
@@ -223,6 +224,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
     <div className="stage-bottom">
       <span className="chip" title="Connexion">{game.status === 'online' ? '🟢' : '🟠'} {s.local ? 'mode test' : 'en ligne'}</span>
       <span className="chip">Code {s.pin}</span>
+      {s.phase !== 'lobby' && <button className="btn btn-sm" onClick={() => setQrOpen(true)} title="Réafficher le QR code pour (re)rejoindre la partie">📱 QR code</button>}
       <button className="btn btn-sm" onClick={toggleFullscreen} title="Plein écran (F)">⛶</button>
       <button className="btn btn-sm" onClick={() => { setSoundEnabled(!sound); setSound(!sound); }}>{sound ? '🔊' : '🔇'}</button>
       {s.phase === 'question' && hasVideo && (
@@ -256,6 +258,17 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   return (
     <Styled look={look} attrs={{ 'data-phase': s.phase, 'data-qtype': q?.type }}>
       <ReactionsLayer items={reactions} />
+      {qrOpen && (
+        <Modal onClose={() => setQrOpen(false)}>
+          <div className="col center" style={{ alignItems: 'center', gap: 12 }}>
+            <h2 style={{ margin: 0 }}>Rejoindre la partie</h2>
+            <QR text={joinUrl} size={300} />
+            <div className="pin" style={{ fontSize: '2.6em', fontWeight: 900, letterSpacing: '.08em' }}>{s.pin}</div>
+            <div className="muted">Scanne le QR code, ou va sur <b>{appUrl().replace(/^https?:\/\//, '')}</b> et tape le code.<br />Un joueur déconnecté reprend sa partie en remettant le même pseudo.</div>
+            <button className="btn btn-primary" onClick={() => setQrOpen(false)}>Fermer</button>
+          </div>
+        </Modal>
+      )}
       <div key={`${s.phase}:${s.idx}:${s.sub ?? ''}`} className={`stage tr-${look.transition}`}>
         {s.phase === 'lobby' && (
           <>
