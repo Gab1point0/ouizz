@@ -10,6 +10,7 @@ import { CalculMental } from './CalculMental';
 import { BelosSpiders } from './BelosSpiders';
 import { AnikiJunior } from './AnikiJunior';
 import { RocketBuilder } from './RocketBuilder';
+import { RollGame } from './RollGame';
 
 export interface MinigameProps {
   /** heure (Date.now) de fin de la question : le jeu s'arrête juste avant et envoie le score */
@@ -78,6 +79,11 @@ export const MINIGAMES: MinigameDef[] = [
     id: 'rocket', name: 'Evan Rocket Builder', icon: '🚀', unit: 'étages', time: 0, endless: true, Component: RocketBuilder,
     pitch: 'Façon Stack : touche au bon moment pour empiler les tronçons du missile. Ce qui dépasse est coupé ; un raté et le missile est lancé. Le plus grand nombre d’étages gagne.',
     howTo: 'Touchez au bon moment pour empiler les étages ! Un raté et le missile est lancé.',
+  },
+  {
+    id: 'roulade', name: 'La roulade de Rondoudou', icon: '🎈', unit: 'm', time: 63, Component: RollGame,
+    pitch: 'Façon Tiny Wings : garde le doigt appuyé dans les descentes pour prendre de la vitesse, lâche pour t’envoler des sommets. Le plus loin en 1 minute gagne.',
+    howTo: 'Appuyez dans les descentes, lâchez pour vous envoler : le plus loin en 1 minute !',
   },
 ];
 
