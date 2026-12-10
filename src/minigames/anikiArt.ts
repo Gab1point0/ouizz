@@ -83,19 +83,24 @@ export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r) {
   // ombre portée
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(196, G + 3, 140, 6, 0, 0, 7); c.fill();
 
-  // ---- longue chevelure noire étalée au sol autour de la tête
-  const hx = HEAD.x + 2, hy = G - 22;
+  // ---- longue queue de cheval (cheveux très longs attachés), posée au sol derrière la tête
+  const hx = HEAD.x + 2, hy = G - 21;
   c.beginPath();
-  c.moveTo(hx + 10, hy - 22);
-  c.bezierCurveTo(hx - 14, hy - 32, hx - 34, hy - 20, hx - 38, G - 4);
-  c.quadraticCurveTo(hx - 26, G + 1, hx - 8, G);
-  c.quadraticCurveTo(hx + 8, G + 1, hx + 18, G - 2);
-  c.quadraticCurveTo(hx + 8, hy - 2, hx + 10, hy - 22);
+  c.moveTo(hx - 13, hy - 10);
+  c.bezierCurveTo(hx - 24, hy - 14, hx - 30, G - 22, hx - 28, G - 9);          // descend derrière la tête
+  c.bezierCurveTo(hx - 34, G - 2, hx - 48, G - 9, hx - 58, G - 5);            // ondule au sol
+  c.bezierCurveTo(hx - 66, G - 2, hx - 72, G - 3, hx - 78, G - 6);
+  c.quadraticCurveTo(hx - 84, G - 9, hx - 80, G - 11);                          // pointe qui rebique
+  c.quadraticCurveTo(hx - 74, G - 8, hx - 66, G - 9);
+  c.bezierCurveTo(hx - 54, G - 14, hx - 42, G - 13, hx - 32, G - 14);
+  c.bezierCurveTo(hx - 22, G - 16, hx - 22, hy - 4, hx - 12, hy - 2);
   c.closePath();
-  const hairG = c.createRadialGradient(hx - 10, hy - 8, 4, hx - 14, hy, 50); hairG.addColorStop(0, '#2c2119'); hairG.addColorStop(1, '#0b0806');
+  const hairG = c.createLinearGradient(hx - 84, 0, hx - 10, 0); hairG.addColorStop(0, '#0b0806'); hairG.addColorStop(1, '#2c2119');
   c.fillStyle = hairG; c.fill(); line(1.8);
-  c.strokeStyle = 'rgba(150,135,190,.35)'; c.lineWidth = 1.3;
-  for (let k2 = 0; k2 < 6; k2++) { c.beginPath(); c.moveTo(hx - 8 - k2 * 3, hy - 22 + k2 * 2); c.quadraticCurveTo(hx - 28 - k2 * 2, hy - 14 + k2 * 2, hx - 38 + k2 * 4, G - 3); c.stroke(); }
+  c.strokeStyle = 'rgba(160,145,200,.4)'; c.lineWidth = 1.2;
+  for (let k2 = 0; k2 < 3; k2++) { c.beginPath(); c.moveTo(hx - 15 - k2, hy - 7 + k2 * 2); c.bezierCurveTo(hx - 26 - k2, hy - 2, hx - 30, G - 12 + k2, hx - 44 - k2 * 4, G - 9 + k2); c.bezierCurveTo(hx - 56, G - 7 + k2, hx - 64, G - 6, hx - 74 + k2 * 3, G - 7); c.stroke(); }
+  // élastique
+  c.beginPath(); c.ellipse(hx - 15, hy - 6, 3.4, 4.6, -0.5, 0, 7); c.fillStyle = '#c1121f'; c.fill(); line(1.2);
   // ---- jambes en jean (allongées), ceinture, coutures, poche, pli du genou
   c.beginPath();
   c.moveTo(194, G - 23); c.quadraticCurveTo(240, G - 25, 262, G - 19); c.lineTo(290, G - 16);
@@ -159,9 +164,6 @@ export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r) {
   c.lineWidth = 3;
   c.beginPath(); c.moveTo(-17, -16); c.bezierCurveTo(-10, -5, 10, -5, 17, -16); c.stroke();
   c.lineWidth = 2; c.beginPath(); c.moveTo(-19, -18); c.lineTo(-15, -15); c.stroke(); c.beginPath(); c.moveTo(19, -18); c.lineTo(15, -15); c.stroke();
-  // nombril
-  c.fillStyle = '#b77b57'; c.beginPath(); c.ellipse(0, -8, 2.6, 1.8, 0, 0, 7); c.fill();
-  c.strokeStyle = 'rgba(120,60,40,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(0, -8.6, 2.4, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
   c.restore();
 
   // ---- bras de devant, posé le long du corps, main ouverte au sol
@@ -172,25 +174,25 @@ export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r) {
   c.strokeStyle = OUT; c.lineWidth = 1.1;
   for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(194 + i * 1.8, G - 12); c.lineTo(196 + i * 1.8, G - 6); c.stroke(); }
 
-  // ---- tête : visage de face, couché (le haut du crâne vers la gauche, le menton vers le corps)
-  // cou
-  c.beginPath(); c.moveTo(hx + 14, hy - 7); c.quadraticCurveTo(hx + 22, hy - 4, hx + 24, G - 13); c.lineTo(hx + 22, G - 2); c.lineTo(hx + 12, G - 2); c.closePath();
+  // ---- tête : visage de face, droit, posé au sol (il dort)
+  // cou / épaule qui relie la tête au torse
+  c.beginPath(); c.moveTo(hx + 6, G - 10); c.quadraticCurveTo(hx + 16, G - 16, hx + 24, G - 14); c.lineTo(hx + 24, G - 1); c.lineTo(hx + 6, G - 1); c.closePath();
   c.fillStyle = SKIN_D; c.fill(); line(1.8);
   c.save();
-  c.translate(hx, hy); c.rotate(-Math.PI / 2); // repère du visage : y vers le bas = vers le corps
+  c.translate(hx, hy);
   // oreilles
   for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(sx * 18, 2, 4, 6, 0, 0, 7); c.fillStyle = SKIN_D; c.fill(); line(1.6); }
   // visage
   c.beginPath(); c.ellipse(0, 1, 17, 20, 0, 0, 7);
   const fg = c.createRadialGradient(-5, -4, 2, 0, 2, 22); fg.addColorStop(0, '#ffe3c6'); fg.addColorStop(1, '#e9b58c');
   c.fillStyle = fg; c.fill(); line(2.2);
-  // frange et cheveux sur le front
+  // cheveux plaqués en arrière (front dégagé), tirés vers la queue de cheval
   c.beginPath();
-  c.moveTo(-18, 4); c.quadraticCurveTo(-20, -20, 0, -21); c.quadraticCurveTo(20, -20, 18, 4);
-  c.quadraticCurveTo(14, -8, 8, -9); c.quadraticCurveTo(3, -6, -1, -10); c.quadraticCurveTo(-6, -6, -10, -9); c.quadraticCurveTo(-15, -6, -18, 4);
+  c.moveTo(-18, 2); c.quadraticCurveTo(-20, -20, 0, -22); c.quadraticCurveTo(20, -20, 18, 2);
+  c.quadraticCurveTo(15, -10, 9, -12); c.quadraticCurveTo(0, -14.5, -9, -12); c.quadraticCurveTo(-15, -10, -18, 2);
   c.closePath(); c.fillStyle = '#120d0a'; c.fill(); line(1.6);
-  c.strokeStyle = 'rgba(160,145,200,.45)'; c.lineWidth = 1.2;
-  c.beginPath(); c.moveTo(-10, -17); c.quadraticCurveTo(-4, -19, 2, -18); c.stroke();
+  c.strokeStyle = 'rgba(160,145,200,.45)'; c.lineWidth = 1.1;
+  for (const dx of [-8, -2, 4, 10]) { c.beginPath(); c.moveTo(dx, -13); c.quadraticCurveTo(dx - 4, -18, dx - 9, -19); c.stroke(); }
   // sourcils
   c.strokeStyle = '#120d0a'; c.lineWidth = 2.4;
   c.beginPath(); c.moveTo(-12, -4); c.quadraticCurveTo(-8, -6.5, -3, -5); c.stroke();
@@ -213,7 +215,7 @@ export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r) {
   c.fillStyle = '#ff8a8a'; c.beginPath(); c.ellipse(0, 15, 1.8, 0.9, 0, 0, 7); c.fill();
   // petite bulle de sieste qui gonfle et dégonfle avec la respiration
   const bub = 2.5 + Math.max(0, breath) * 3.5;
-  c.beginPath(); c.arc(4, 17 + bub, bub, 0, 7); c.fillStyle = 'rgba(200,235,255,.55)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1; c.stroke();
+  c.beginPath(); c.arc(6 + bub, 13, bub, 0, 7); c.fillStyle = 'rgba(200,235,255,.55)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1; c.stroke();
   c.restore();
 
   // ---- « Z z z » animés : il dort profondément
