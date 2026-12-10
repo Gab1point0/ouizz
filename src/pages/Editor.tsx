@@ -1,4 +1,5 @@
 // Éditeur de quiz : liste des questions à gauche, question au centre, réglages à droite.
+import { APP_TRACKS, previewSlideMusic, sameMusic, stopSlideMusicPreview } from '../slideMusic';
 import { ShrinkTitle } from '../minigames/Title';
 import { MINIGAMES } from '../minigames';
 import { PreviewModal } from '../components/PreviewModal';
@@ -14,10 +15,10 @@ import { getQuiz, saveQuiz } from '../storage';
 import { themeStyle } from '../themes';
 import { AppearanceEditor, ColorField } from '../components/Appearance';
 import { DECOS, LookProvider, qlookOf, resolveLook, tile, TileLabel, TRANSITIONS } from '../style';
-import type { DecoId, Media, QType, Question, QuestionLook, Quiz, TransitionId, Zone } from '../types';
+import type { DecoId, Media, QType, Question, QuestionLook, Quiz, SlideMusic, TransitionId, Zone } from '../types';
 import { ZoneShapes } from '../components/ZoneShapes';
 import { polyArea, simplify, zonesOf } from '../zones';
-import { parseBlanks, pickFile, uid } from '../util';
+import { parseBlanks, pickFile, uid, youtubeId } from '../util';
 
 export function EditorPage({ quizId }: { quizId: string }) {
   const [quiz, setQuiz] = useState<Quiz | null>(null);
@@ -81,6 +82,11 @@ export function EditorPage({ quizId }: { quizId: string }) {
     setSel(Math.max(0, sel - 1));
   };
 
+  const applyMusic = (scope: 'next' | 'all', m?: SlideMusic) => {
+    if (scope === 'all' && !confirm(m ? 'Mettre cette musique sur toutes les questions ? (elle continuera sans s’arrêter d’une question à l’autre)' : 'Retirer la musique de toutes les questions ?')) return;
+    update((z) => ({ ...z, questions: z.questions.map((x, i) => (scope === 'all' || i === sel + 1 ? { ...x, music: m ? structuredClone(m) : undefined } : x)) }));
+    if (scope === 'next' && sel + 1 < quiz.questions.length) setSel(sel + 1);
+  };
   const applyLookToAll = (look?: QuestionLook) => {
     if (!confirm('Appliquer l’apparence de cette question (fond, mise en page, décor…) à toutes les questions ?')) return;
     update((z) => ({ ...z, questions: z.questions.map((x) => ({ ...x, look: look ? structuredClone(look) : undefined, bg: undefined })) }));
@@ -142,7 +148,7 @@ export function EditorPage({ quizId }: { quizId: string }) {
               <TypeEditor q={q} setQ={setQ} />
               {questionProblems(q).map((p) => <div key={p} className="problems">⚠ {p}</div>)}
             </div>
-            <SidePanel q={q} setQ={setQ} onAll={applyLookToAll} />
+            <SidePanel q={q} setQ={setQ} onAll={applyLookToAll} onMusic={applyMusic} prevMusic={quiz.questions[sel - 1]?.music} hasNext={sel + 1 < quiz.questions.length} />
           </>
         ) : (
           <div className="ed-main center col" style={{ alignItems: 'center', justifyContent: 'center' }}>
@@ -668,7 +674,7 @@ function ItemList({ q, setQ, label }: { q: Question; setQ: SetQ; label: string }
   );
 }
 
-function SidePanel({ q, setQ, onAll }: { q: Question; setQ: SetQ; onAll: (l?: QuestionLook) => void }) {
+function SidePanel({ q, setQ, onAll, onMusic, prevMusic, hasNext }: { q: Question; setQ: SetQ; onAll: (l?: QuestionLook) => void; onMusic: (scope: 'next' | 'all', m?: SlideMusic) => void; prevMusic?: SlideMusic; hasNext: boolean }) {
   const info = QT[q.type];
   return (
     <div className="ed-side">
@@ -711,6 +717,74 @@ function SidePanel({ q, setQ, onAll }: { q: Question; setQ: SetQ; onAll: (l?: Qu
         </label>
       )}
       <QuestionLookEditor q={q} setQ={setQ} onAll={onAll} />
+      <MusicEditor q={q} setQ={setQ} onMusic={onMusic} prevMusic={prevMusic} hasNext={hasNext} />
+    </div>
+  );
+}
+
+/** Musique de fond propre à une question (morceau de l'appli, lien YouTube ou fichier audio). */
+function MusicEditor({ q, setQ, onMusic, prevMusic, hasNext }: { q: Question; setQ: SetQ; onMusic: (scope: 'next' | 'all', m?: SlideMusic) => void; prevMusic?: SlideMusic; hasNext: boolean }) {
+  const m = q.music;
+  const [kind, setKind] = useState<'none' | SlideMusic['kind']>(m?.kind ?? 'none');
+  const [url, setUrl] = useState(m?.kind === 'youtube' ? m.src : '');
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => { setKind(q.music?.kind ?? 'none'); setUrl(q.music?.kind === 'youtube' ? q.music.src : ''); setPlaying(false); stopSlideMusicPreview(); }, [q.id]);
+  useEffect(() => () => { stopSlideMusicPreview(); }, []);
+  const set = (v?: SlideMusic) => { stopSlideMusicPreview(); setPlaying(false); setQ((x) => ({ ...x, music: v })); };
+  const upd = (p: Partial<SlideMusic>) => m && set({ ...m, ...p });
+  const pickAudio = async () => {
+    const f = await pickFile('audio/*');
+    if (!f) return;
+    if (f.size > 6 * 1024 * 1024) { alert('Ce fichier fait plus de 6 Mo : il alourdirait trop le quiz. Choisis un extrait plus court, ou un lien YouTube.'); return; }
+    const src = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f); });
+    set({ kind: 'file', src, name: f.name.replace(/\.[a-z0-9]+$/i, ''), volume: m?.volume ?? 0.6 });
+  };
+  const same = sameMusic(m, prevMusic);
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <div className="small muted" style={{ fontWeight: 700, marginTop: 6 }}>🎵 Musique de cette question</div>
+      <select className="select" value={kind} onChange={(e) => {
+        const k = e.target.value as typeof kind;
+        setKind(k);
+        if (k === 'none') set(undefined);
+        else if (k === 'app') set({ kind: 'app', src: 'calm', volume: m?.volume ?? 0.6 });
+      }}>
+        <option value="none">Aucune (musique habituelle de l’appli)</option>
+        <option value="app">Un morceau de l’appli</option>
+        <option value="youtube">Un lien YouTube (son seulement)</option>
+        <option value="file">Un fichier audio de mon ordinateur</option>
+      </select>
+      {kind === 'app' && (
+        <select className="select" value={m?.kind === 'app' ? m.src : 'calm'} onChange={(e) => set({ kind: 'app', src: e.target.value, volume: m?.volume ?? 0.6 })}>
+          {APP_TRACKS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+        </select>
+      )}
+      {kind === 'youtube' && (
+        <div className="row" style={{ gap: 6 }}>
+          <input className="input grow" placeholder="Colle un lien YouTube" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <button className="btn btn-sm" disabled={!youtubeId(url)} onClick={() => set({ kind: 'youtube', src: url.trim(), name: 'YouTube', volume: m?.volume ?? 0.6, start: m?.start })}>OK</button>
+        </div>
+      )}
+      {kind === 'file' && <button className="btn btn-sm" onClick={pickAudio}>{m?.kind === 'file' ? `📁 ${m.name ?? 'Fichier'} — changer` : '📁 Choisir un fichier audio (6 Mo max)'}</button>}
+      {m && (
+        <>
+          {m.kind === 'youtube' && youtubeId(m.src) && <iframe className="stage-video" style={{ width: '100%' }} src={`https://www.youtube.com/embed/${youtubeId(m.src)}?rel=0${m.start ? `&start=${Math.round(m.start)}` : ''}`} title="aperçu" allow="encrypted-media" />}
+          <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+            {m.kind !== 'youtube' && <button className="btn btn-sm" onClick={() => { if (playing) { stopSlideMusicPreview(); setPlaying(false); } else setPlaying(previewSlideMusic(m)); }}>{playing ? '⏹ Stop' : '▶ Écouter'}</button>}
+            <span className="small muted">Début</span>
+            <TimeInput value={m.start} onChange={(v) => upd({ start: v })} placeholder="0:00" />
+          </div>
+          <label className="field">Volume {Math.round((m.volume ?? 0.6) * 100)} %
+            <input type="range" min={0.1} max={1} step={0.05} value={m.volume ?? 0.6} onChange={(e) => upd({ volume: Number(e.target.value) })} />
+          </label>
+          {same && <div className="small" style={{ color: '#1aa36f', fontWeight: 700 }}>↪ Même musique que la question d’avant : elle continuera sans recommencer.</div>}
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {hasNext && <button className="btn btn-sm" onClick={() => onMusic('next', m)} title="La musique continuera sans s’arrêter">↪ Garder sur la question suivante</button>}
+            <button className="btn btn-sm btn-ghost" onClick={() => onMusic('all', m)}>Sur toutes les questions</button>
+          </div>
+          <div className="small muted">Elle démarre avec la question et continue pendant la réponse et le classement. La même musique sur plusieurs questions d’affilée ne se relance pas.</div>
+        </>
+      )}
     </div>
   );
 }

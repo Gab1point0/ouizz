@@ -30,6 +30,9 @@ export interface CatItem { id: string; text: string; cat: string }
 // x, y relatifs (0..1) ; r relatif à la largeur ; ar = hauteur/largeur de l'image ; rect : w, h ; poly : pts (voir zones.ts)
 export interface Zone { shape?: 'circle' | 'rect' | 'poly'; x: number; y: number; r: number; w?: number; h?: number; pts?: [number, number][]; ar?: number }
 
+/** Musique personnalisée d'une question : morceau de l'appli (src = id), lien YouTube ou fichier audio (data URL). volume 0..1, start en s. */
+export interface SlideMusic { kind: 'app' | 'youtube' | 'file'; src: string; name?: string; start?: number; volume?: number }
+
 export interface SliderCfg { min: number; max: number; step: number; correct: number; margin: number; unit?: string }
 
 export interface Question {
@@ -37,6 +40,8 @@ export interface Question {
   type: QType;
   title: string;
   media?: Media;
+  /** musique de fond de cette question (continue si la question suivante a la même) */
+  music?: SlideMusic;
   /** lecture à voix haute au début de la question (synthèse vocale) */
   speech?: { text: string; lang: string };
   /** secondes ; 0 = pas de limite */

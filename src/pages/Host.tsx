@@ -1,4 +1,5 @@
 // Grand écran de l'animateur : préparation, salle d'attente (QR code), questions, résultats, podium.
+import { musicKey, SlideMusicPlayer } from '../slideMusic';
 import { QTitle } from '../minigames/Title';
 import { speak, stopSpeaking } from '../speech';
 import { Rich } from '../components/Rich';
@@ -156,7 +157,9 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   useEffect(() => {
     const qq = game.question;
     const st = resolveLook(game.quiz.theme, game.quiz.style).style;
-    if (s.phase === 'lobby') startMusic(st.music ?? 'calm');
+    const custom = !!qq?.music && ['ready', 'question', 'reveal', 'leaderboard'].includes(s.phase);
+    if (custom) stopMusic(); // la musique personnalisée de la question remplace les musiques de l'appli
+    else if (s.phase === 'lobby') startMusic(st.music ?? 'calm');
     else if (s.phase === 'question' && qq && qq.type !== 'slide' && qq.type !== 'buzzer' && qq.media?.kind !== 'video' && st.questionMusic !== 'none') startQuestionMusic();
     else if (s.phase !== 'podium') stopMusic();
     if (s.phase === 'podium') {
@@ -201,6 +204,8 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   // pause : bouton de l'animateur, pause de la partie, ou quelqu'un a buzzé (reprend si sa réponse est fausse)
   const mediaPaused = hasVideo ? userPaused || s.pausedLeft !== undefined || buzzing : undefined;
   const mediaControl = { paused: mediaPaused, restartKey, reveal: showVideo };
+  // musique personnalisée de la question : de la question jusqu'au classement ; même musique à la suite = elle continue
+  const slideMusic = q?.music && ['ready', 'question', 'reveal', 'leaderboard'].includes(s.phase) ? q.music : undefined;
 
   // ---- blind test YouTube : un seul lecteur, préchargé avant la question ----
   const isBlind = (x?: Question) => !!x && x.media?.kind === 'video' && !!x.media.audioOnly && !!youtubeId(x.media.src);
@@ -269,6 +274,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   return (
     <Styled look={look} attrs={{ 'data-phase': s.phase, 'data-qtype': q?.type }}>
       <ReactionsLayer items={reactions} />
+      {slideMusic && sound && <SlideMusicPlayer key={musicKey(slideMusic)} music={slideMusic} />}
       {blindQ?.media && <BlindPlayer key={blindQ.id} media={blindQ.media} play={blindPlay} paused={s.phase === 'question' ? !!mediaPaused : false} restartKey={blindQ === q ? restartKey : 0} onState={setBlindState} />}
       {qrOpen && (
         <Modal onClose={() => setQrOpen(false)}>
