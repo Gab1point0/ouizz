@@ -1,4 +1,4 @@
-// « Evan Rocket Builder » : inspiré de Stack. Un étage de fusée glisse de gauche à droite ; on touche pour le lâcher.
+// « Evan Rocket Builder » : inspiré de Stack. Un tronçon de missile glisse de gauche à droite ; on touche pour le lâcher.
 // Ce qui dépasse est coupé et tombe ; l'étage suivant est donc plus étroit. Lâcher parfait = largeur gardée
 // (et après 3 parfaits d'affilée, l'étage s'élargit un peu). Raté complet = fin : la coiffe se pose, les moteurs
 // s'allument et la fusée construite décolle. Score = nombre d'étages.
@@ -12,14 +12,14 @@ const FH = 24; // hauteur d'un étage
 const BASE_W = 124;
 const PERFECT = 4; // px de tolérance pour un lâcher parfait
 const COUNTDOWN = 3000;
-const COLORS = [
-  { main: '#f4f6f9', dark: '#b8c2cf' }, // blanc
-  { main: '#f4f6f9', dark: '#b8c2cf' },
-  { main: '#e63946', dark: '#9d1c26' }, // rouge
-  { main: '#cfd6df', dark: '#8a96a6' }, // argent
-  { main: '#f4f6f9', dark: '#b8c2cf' },
-  { main: '#1d5fd1', dark: '#123f8f' }, // bleu
-];
+const COLORS = [ // couleurs militaires (main / clair / foncé)
+  { main: '#5b6b45', light: '#7d8f63', dark: '#38442a' }, // vert olive
+  { main: '#7b848c', light: '#a3acb3', dark: '#4b5258' }, // gris acier
+  { main: '#5b6b45', light: '#7d8f63', dark: '#38442a' },
+  { main: '#4a5157', light: '#6d757c', dark: '#2c3237' }, // gris foncé
+  { main: '#8a8f74', light: '#aab092', dark: '#5f644d' }, // kaki clair
+  { main: '#7b848c', light: '#a3acb3', dark: '#4b5258' },
+]
 const OUT = '#1b2433';
 /** Vitesse de l'étage qui glisse (px/ms) selon le nombre d'étages déjà posés. */
 const floorSpeed = (fl: number) => 0.14 + fl * 0.0068;
@@ -205,7 +205,7 @@ export function RocketBuilder({ onFinish }: MinigameProps) {
       <div className="mg-runner-area" onPointerDown={(e) => { e.preventDefault(); drop(); }}>
         <canvas ref={canvas} style={{ width: '100%', aspectRatio: `${W} / ${H}`, display: 'block', borderRadius: 16 }} />
         {phase === 'count' && <div className="mg-overlay"><div className="mg-count anim-pop" key={count}>{count || 'GO'}</div></div>}
-        {phase === 'over' && <div className="mg-overlay"><div className="mg-count" style={{ fontSize: '2em' }}>Décollage réussi !<br />🚀 {score} étage{score > 1 ? 's' : ''}</div></div>}
+        {phase === 'over' && <div className="mg-overlay"><div className="mg-count" style={{ fontSize: '2em' }}>Lancement réussi !<br />🚀 {score} étage{score > 1 ? 's' : ''}</div></div>}
       </div>
       <div className="small muted center">Touche l’écran pour poser l’étage qui glisse. Ce qui dépasse est coupé : vise juste ! 3 « parfait » d’affilée élargissent la fusée.</div>
     </div>
@@ -224,41 +224,58 @@ function pop(c: C, text: string, x: number, y: number, col: string, size: number
   c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 5; c.strokeText(text, x, y); c.fillStyle = col; c.fillText(text, x, y); c.restore();
 }
 
-/** Un étage de fusée : cylindre (dégradé horizontal), rivets, hublot de temps en temps ; l'étage 0 = moteurs + ailerons. */
-function drawFloor(c: C, f: Floor, bottomY: number, index: number, flash: boolean) {
+/** Un tronçon du missile : cylindre métallique (dégradé), lignes de panneaux, rivets, marquages militaires.
+ *  L'étage 0 = section de queue : ailerons en flèche et grosse tuyère. */
+export function drawFloor(c: C, f: Floor, bottomY: number, index: number, flash: boolean) {
   const col = COLORS[f.c % COLORS.length];
   const y = bottomY - FH;
   c.save();
   c.lineJoin = 'round';
   if (index === 0) {
-    // ailerons
+    // ailerons de queue en flèche (vus de côté : deux grands + celui de face)
     for (const side of [-1, 1]) {
       const bx = side < 0 ? f.x : f.x + f.w;
-      c.beginPath(); c.moveTo(bx, y + 2); c.lineTo(bx + side * 22, bottomY + 6); c.lineTo(bx + side * 22, bottomY + 12); c.lineTo(bx, bottomY); c.closePath();
-      c.fillStyle = '#e63946'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 2; c.stroke();
+      c.beginPath(); c.moveTo(bx, y - 4); c.lineTo(bx + side * 26, bottomY + 4); c.lineTo(bx + side * 26, bottomY + 10); c.lineTo(bx, bottomY + 2); c.closePath();
+      const fg = c.createLinearGradient(bx, 0, bx + side * 26, 0); fg.addColorStop(0, '#5f6b73'); fg.addColorStop(1, '#3a434a');
+      c.fillStyle = fg; c.fill(); c.strokeStyle = OUT; c.lineWidth = 2; c.stroke();
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(bx + side * 20, bottomY + 3); c.lineTo(bx + side * 26, bottomY + 5); c.lineTo(bx + side * 26, bottomY + 9); c.lineTo(bx + side * 20, bottomY + 7); c.closePath(); c.fill();
     }
-    // tuyères
-    for (const k of [0.3, 0.7]) { const cx = f.x + f.w * k; c.beginPath(); c.moveTo(cx - 9, bottomY); c.lineTo(cx + 9, bottomY); c.lineTo(cx + 12, bottomY + 9); c.lineTo(cx - 12, bottomY + 9); c.closePath(); c.fillStyle = '#4b5563'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.8; c.stroke(); }
-  }
-  const g = c.createLinearGradient(f.x, 0, f.x + f.w, 0);
-  g.addColorStop(0, col.dark); g.addColorStop(0.35, col.main); g.addColorStop(0.55, col.main); g.addColorStop(1, col.dark);
-  c.beginPath(); c.rect(f.x, y, f.w, FH);
-  c.fillStyle = index === 0 ? '#2b3445' : g; c.fill();
-  c.strokeStyle = OUT; c.lineWidth = 2; c.stroke();
-  // reflet vertical
-  c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(f.x + f.w * 0.22, y + 2, Math.max(1, f.w * 0.06), FH - 4);
-  // rivets
-  c.fillStyle = 'rgba(30,40,55,.45)';
-  for (let x = f.x + 6; x < f.x + f.w - 4; x += 10) { c.beginPath(); c.arc(x, y + 3.5, 1, 0, 7); c.fill(); }
-  // hublot ou inscription
-  if (index > 0 && index % 4 === 2 && f.w > 34) {
+    // tuyère unique, large
     const cx = f.x + f.w / 2;
-    c.beginPath(); c.arc(cx, y + FH / 2, 8, 0, 7); c.fillStyle = '#cfd6df'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 2; c.stroke();
-    c.beginPath(); c.arc(cx, y + FH / 2, 5.5, 0, 7); c.fillStyle = '#5ec2ff'; c.fill();
-    c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.arc(cx - 2, y + FH / 2 - 2, 1.8, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(cx - 16, bottomY); c.lineTo(cx + 16, bottomY); c.lineTo(cx + 22, bottomY + 12); c.lineTo(cx - 22, bottomY + 12); c.closePath();
+    const ng = c.createLinearGradient(cx - 22, 0, cx + 22, 0); ng.addColorStop(0, '#2b2f33'); ng.addColorStop(0.5, '#6b737a'); ng.addColorStop(1, '#2b2f33');
+    c.fillStyle = ng; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.8; c.stroke();
+  }
+  // corps cylindrique
+  const g = c.createLinearGradient(f.x, 0, f.x + f.w, 0);
+  g.addColorStop(0, col.dark); g.addColorStop(0.3, col.main); g.addColorStop(0.5, col.light); g.addColorStop(0.7, col.main); g.addColorStop(1, col.dark);
+  c.beginPath(); c.rect(f.x, y, f.w, FH);
+  c.fillStyle = g; c.fill();
+  c.save(); c.clip();
+  // bande de danger jaune / noire
+  if (index > 0 && index % 5 === 3) {
+    c.fillStyle = '#ffd23f'; c.fillRect(f.x, y + 6, f.w, FH - 12);
+    c.fillStyle = '#1b1b1b'; for (let x = f.x - 20; x < f.x + f.w + 20; x += 12) { c.beginPath(); c.moveTo(x, y + 6); c.lineTo(x + 6, y + 6); c.lineTo(x + 12, y + FH - 6); c.lineTo(x + 6, y + FH - 6); c.closePath(); c.fill(); }
+  }
+  // lignes de panneaux
+  c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 1;
+  for (const k of [0.28, 0.72]) { c.beginPath(); c.moveTo(f.x + f.w * k, y); c.lineTo(f.x + f.w * k, y + FH); c.stroke(); }
+  c.restore();
+  c.strokeStyle = OUT; c.lineWidth = 2; c.strokeRect(f.x, y, f.w, FH);
+  // reflet métallique
+  c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(f.x + f.w * 0.42, y + 2, Math.max(1, f.w * 0.05), FH - 4);
+  // rivets haut et bas
+  c.fillStyle = 'rgba(20,24,28,.55)';
+  for (let x = f.x + 5; x < f.x + f.w - 3; x += 8) { c.beginPath(); c.arc(x, y + 3, 0.9, 0, 7); c.fill(); c.beginPath(); c.arc(x, y + FH - 3, 0.9, 0, 7); c.fill(); }
+  // marquages au pochoir
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (index > 0 && index % 6 === 4 && f.w > 50) {
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '900 9px "Arial Black", Arial, sans-serif'; c.fillText('▲ DANGER ▲', f.x + f.w / 2, y + FH / 2 + 1);
+  } else if (index > 0 && index % 6 === 1 && f.w > 40) {
+    c.fillStyle = 'rgba(255,255,255,.7)'; c.font = '700 8px "Courier New", monospace'; c.fillText(`EV-${String(index).padStart(2, '0')}`, f.x + f.w * 0.25, y + FH / 2 + 1);
   }
   if (index === 0) {
-    c.fillStyle = '#ffd23f'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffd23f';
     let size = 11;
     c.font = `900 ${size}px "Arial Black", Arial, sans-serif`;
     while (size > 6 && c.measureText("EVAN'S ROCKET").width > f.w - 10) { size -= 0.5; c.font = `900 ${size}px "Arial Black", Arial, sans-serif`; }
@@ -268,43 +285,61 @@ function drawFloor(c: C, f: Floor, bottomY: number, index: number, flash: boolea
   c.restore();
 }
 
-/** Coiffe (pointe) posée sur le dernier étage. */
-function drawNose(c: C, top: Floor, baseY: number) {
-  const h = Math.max(30, top.w * 0.9);
+/** Ogive du missile : longue et pointue, gris foncé, pointe rouge, avec de petits ailerons canards. */
+export function drawNose(c: C, top: Floor, baseY: number) {
+  const h = Math.max(46, top.w * 1.5);
+  const x0 = top.x, x1 = top.x + top.w, cx = top.x + top.w / 2;
   c.save(); c.lineJoin = 'round';
-  c.beginPath(); c.moveTo(top.x, baseY); c.quadraticCurveTo(top.x + top.w * 0.08, baseY - h * 0.75, top.x + top.w / 2, baseY - h);
-  c.quadraticCurveTo(top.x + top.w * 0.92, baseY - h * 0.75, top.x + top.w, baseY); c.closePath();
-  const g = c.createLinearGradient(top.x, 0, top.x + top.w, 0); g.addColorStop(0, '#9d1c26'); g.addColorStop(0.4, '#ff5a67'); g.addColorStop(1, '#9d1c26');
+  // petits ailerons canards à la base de l'ogive
+  for (const side of [-1, 1]) {
+    const bx = side < 0 ? x0 : x1;
+    c.beginPath(); c.moveTo(bx, baseY - 4); c.lineTo(bx + side * 10, baseY + 2); c.lineTo(bx, baseY - 14); c.closePath();
+    c.fillStyle = '#4a545c'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.6; c.stroke();
+  }
+  c.beginPath(); c.moveTo(x0, baseY);
+  c.bezierCurveTo(x0, baseY - h * 0.55, cx - top.w * 0.12, baseY - h * 0.92, cx, baseY - h);
+  c.bezierCurveTo(cx + top.w * 0.12, baseY - h * 0.92, x1, baseY - h * 0.55, x1, baseY);
+  c.closePath();
+  const g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#2c3237'); g.addColorStop(0.45, '#7b858d'); g.addColorStop(1, '#2c3237');
   c.fillStyle = g; c.fill(); c.strokeStyle = OUT; c.lineWidth = 2; c.stroke();
-  c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(top.x + top.w * 0.35, baseY - h * 0.45, top.w * 0.05, h * 0.2, 0.2, 0, 7); c.fill();
+  // pointe rouge
+  c.save(); c.clip();
+  c.fillStyle = '#c1121f'; c.fillRect(x0 - 2, baseY - h - 2, top.w + 4, h * 0.22);
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x0, baseY - 5, top.w, 5);
+  c.restore();
+  c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.ellipse(cx - top.w * 0.12, baseY - h * 0.45, top.w * 0.04, h * 0.2, 0.1, 0, 7); c.fill();
   c.restore();
 }
 
-/** Flammes sous les tuyères. */
-function drawFlame(c: C, base: Floor, groundY: number, t: number, power: number) {
-  for (const k of [0.3, 0.7]) {
-    const cx = base.x + base.w * k;
-    const len = (26 + Math.sin(t / 40 + k * 9) * 6) * power * 1.6;
-    const y0 = groundY + 9;
-    const g = c.createLinearGradient(0, y0, 0, y0 + len);
-    g.addColorStop(0, 'rgba(255,255,220,1)'); g.addColorStop(0.3, 'rgba(255,210,60,.95)'); g.addColorStop(0.7, 'rgba(255,110,30,.75)'); g.addColorStop(1, 'rgba(255,60,20,0)');
-    c.fillStyle = g;
-    c.beginPath(); c.moveTo(cx - 11, y0); c.quadraticCurveTo(cx - 8, y0 + len * 0.6, cx, y0 + len); c.quadraticCurveTo(cx + 8, y0 + len * 0.6, cx + 11, y0); c.closePath(); c.fill();
-  }
+/** Jet de la grosse tuyère. */
+export function drawFlame(c: C, base: Floor, groundY: number, t: number, power: number) {
+  const cx = base.x + base.w / 2;
+  const len = (44 + Math.sin(t / 35) * 8) * power * 1.6;
+  const y0 = groundY + 12;
+  const g = c.createLinearGradient(0, y0, 0, y0 + len);
+  g.addColorStop(0, 'rgba(255,255,230,1)'); g.addColorStop(0.25, 'rgba(255,215,80,.95)'); g.addColorStop(0.65, 'rgba(255,120,30,.75)'); g.addColorStop(1, 'rgba(255,60,20,0)');
+  c.fillStyle = g;
+  c.beginPath(); c.moveTo(cx - 20, y0); c.quadraticCurveTo(cx - 14, y0 + len * 0.6, cx, y0 + len); c.quadraticCurveTo(cx + 14, y0 + len * 0.6, cx + 20, y0); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.ellipse(cx, y0 + 6, 8, 5, 0, 0, 7); c.fill();
 }
 
-/** Pas de tir : dalle de béton, tour de lancement en treillis, petit panneau. */
-function drawPad(c: C, groundY: number) {
-  c.fillStyle = '#6b8f4e'; c.fillRect(-400, groundY, W + 800, 400);
-  c.fillStyle = '#9aa3ad'; c.fillRect(W / 2 - 110, groundY, 220, 12);
+/** Base de lancement militaire : dalle de béton, tour grise, sacs de sable, panneau. */
+export function drawPad(c: C, groundY: number) {
+  c.fillStyle = '#56663d'; c.fillRect(-400, groundY, W + 800, 400);
+  c.fillStyle = 'rgba(0,0,0,.12)'; for (let i = -8; i < 20; i++) c.fillRect(i * 31, groundY + 18 + (i % 3) * 7, 18, 4);
+  c.fillStyle = '#8d949b'; c.fillRect(W / 2 - 110, groundY, 220, 12);
   c.strokeStyle = OUT; c.lineWidth = 2; c.strokeRect(W / 2 - 110, groundY, 220, 12);
-  c.fillStyle = '#7b848f'; c.fillRect(W / 2 - 110, groundY + 12, 220, 30);
-  // tour de lancement (treillis), à droite
+  c.fillStyle = '#ffd23f'; for (let x = W / 2 - 108; x < W / 2 + 108; x += 16) { c.beginPath(); c.moveTo(x, groundY + 2); c.lineTo(x + 8, groundY + 2); c.lineTo(x + 4, groundY + 10); c.lineTo(x - 4, groundY + 10); c.closePath(); c.fill(); }
+  c.fillStyle = '#6c737a'; c.fillRect(W / 2 - 110, groundY + 12, 220, 30);
+  // tour de lancement grise
   const tx = W / 2 + 92, top = groundY - 230;
-  c.strokeStyle = '#c0392b'; c.lineWidth = 3;
+  c.strokeStyle = '#4b5258'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(tx, groundY); c.lineTo(tx, top); c.moveTo(tx + 18, groundY); c.lineTo(tx + 18, top); c.stroke();
   c.lineWidth = 1.6;
   for (let y = groundY; y > top; y -= 18) { c.beginPath(); c.moveTo(tx, y); c.lineTo(tx + 18, y - 18); c.moveTo(tx + 18, y); c.lineTo(tx, y - 18); c.stroke(); }
+  c.fillStyle = '#e63946'; c.beginPath(); c.arc(tx + 9, top - 4, 4, 0, 7); c.fill();
+  // sacs de sable
+  for (let i = 0; i < 5; i++) { c.fillStyle = '#b59a6a'; c.beginPath(); c.ellipse(W / 2 - 150 + i * 13, groundY - 5 - (i % 2) * 6, 8, 5, 0, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 1; c.stroke(); }
   c.fillStyle = '#1b2433'; c.font = '900 9px "Arial Black", Arial, sans-serif'; c.textAlign = 'center';
-  c.fillText('EVAN SPACE', W / 2, groundY + 30);
+  c.fillText("EVAN'S MISSILE", W / 2, groundY + 30);
 }

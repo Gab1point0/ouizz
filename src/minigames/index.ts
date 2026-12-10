@@ -76,8 +76,8 @@ export const MINIGAMES: MinigameDef[] = [
   },
   {
     id: 'rocket', name: 'Evan Rocket Builder', icon: '🚀', unit: 'étages', time: 0, endless: true, Component: RocketBuilder,
-    pitch: 'Façon Stack : touche au bon moment pour empiler les étages de la fusée. Ce qui dépasse est coupé ; un raté et la fusée décolle. Le plus grand nombre d’étages gagne.',
-    howTo: 'Touchez au bon moment pour empiler les étages ! Un raté et la fusée décolle.',
+    pitch: 'Façon Stack : touche au bon moment pour empiler les tronçons du missile. Ce qui dépasse est coupé ; un raté et le missile est lancé. Le plus grand nombre d’étages gagne.',
+    howTo: 'Touchez au bon moment pour empiler les étages ! Un raté et le missile est lancé.',
   },
 ];
 
