@@ -81,9 +81,9 @@ export const MINIGAMES: MinigameDef[] = [
     howTo: 'Touchez au bon moment pour empiler les étages ! Un raté et le missile est lancé.',
   },
   {
-    id: 'roulade', name: 'La roulade de Rondoudou', icon: '🎈', unit: 'm', time: 63, Component: RollGame,
-    pitch: 'Façon Tiny Wings : garde le doigt appuyé dans les descentes pour prendre de la vitesse, lâche pour t’envoler des sommets. Le plus loin en 1 minute gagne.',
-    howTo: 'Appuyez dans les descentes, lâchez pour vous envoler : le plus loin en 1 minute !',
+    id: 'roulade', name: 'La roulade de Rondoudou', icon: '🎈', unit: 'm', time: 70, Component: RollGame,
+    pitch: 'Façon Tiny Wings : Rondoudou plane déjà, la première pression lance la minute. Garde le doigt appuyé dans les descentes pour prendre de la vitesse, lâche pour t’envoler des sommets. Le plus loin gagne.',
+    howTo: 'Appuyez pour plonger et lancer la minute, lâchez pour vous envoler : le plus loin possible !',
   },
 ];
 

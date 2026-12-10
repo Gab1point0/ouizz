@@ -1,34 +1,47 @@
 // « La roulade de Rondoudou » (inspiré de Tiny Wings) : on appuie pour plonger dans les descentes, on lâche pour
 // décoller des sommets. Atterrir bien dans la pente = élan (« Parfait ! ») ; 3 parfaits d'affilée = fièvre.
 // Le but : aller le plus loin possible en 1 minute. Personnage original (boule rose), vu de face, qui roule.
+// Départ : Rondoudou plane déjà en l'air avec de la vitesse ; la minute et les mètres démarrent à la première pression.
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
 import { ground, newBall, R, step, TICK, valleyX, type Ball } from './rollPhysics';
 
 const W = 360;
 const H = 480;
-const COUNTDOWN = 3000;
+const PLAY = 60000; // durée d'une partie, à partir de la première pression
+const CRUISE = 1.5; // vitesse de croisière avant le départ (px/ms)
 const SAFETY = 700;
 const OUT = '#5a2340';
 const HILLS = [['#7bd389', '#5fbf73'], ['#ffd166', '#f4b942'], ['#ff8fab', '#f36d93'], ['#7fc8f8', '#5aaee8'], ['#c3a6ff', '#a283f0'], ['#ffb37a', '#f7955a']];
 
+/** Altitude de croisière avant le départ : bien au-dessus des collines qui arrivent. */
+const cruiseY = (x: number) => { let top = Infinity; for (let k = x - 100; k <= x + 500; k += 20) top = Math.min(top, ground(k)); return top - 200; };
+
 interface Pop { text: string; t: number; col: string }
 interface Star { x: number; y: number; t: number; c: string }
-interface St { ball: Ball; acc: number; clock: number; hold: boolean; angle: number; pops: Pop[]; trail: Star[]; camX: number; camY: number; zoom: number; over: boolean; landFlash: number }
+interface St { ball: Ball; acc: number; clock: number; hold: boolean; angle: number; pops: Pop[]; trail: Star[]; camX: number; camY: number; zoom: number; over: boolean; landFlash: number; started: boolean; startX: number; startWall: number }
 
 export function RollGame({ endsAt, onFinish }: MinigameProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const st = useRef<St>({ ball: newBall(), acc: 0, clock: 0, hold: false, angle: 0, pops: [], trail: [], camX: 0, camY: 0, zoom: 1, over: false, landFlash: 0 });
+  const st = useRef<St>({
+    ball: { ...newBall(), x: 200, y: cruiseY(200), vx: CRUISE, vy: 0, s: CRUISE, onGround: false },
+    acc: 0, clock: 0, hold: false, angle: 0, pops: [], trail: [], camX: 0, camY: 0, zoom: 0.8, over: false, landFlash: 0, started: false, startX: 0, startWall: 0,
+  });
   if (import.meta.env.DEV) (window as unknown as { __roll?: St }).__roll = st.current;
-  const [t0] = useState(() => Date.now());
   const [dist, setDist] = useState(0);
-  const [phase, setPhase] = useState<'count' | 'run' | 'over'>('count');
+  const [phase, setPhase] = useState<'wait' | 'run' | 'over'>('wait');
   const done = useRef(false);
   const finishRef = useRef(() => {});
-  finishRef.current = () => { if (done.current) return; done.current = true; st.current.over = true; setPhase('over'); onFinish(Math.round(st.current.ball.x / 10)); };
+  finishRef.current = () => {
+    if (done.current) return;
+    const s = st.current;
+    done.current = true; s.over = true; setPhase('over');
+    onFinish(s.started ? Math.round((s.ball.x - s.startX) / 10) : 0);
+  };
 
   useEffect(() => {
-    const id = setInterval(() => { if (Date.now() >= endsAt - SAFETY) finishRef.current(); }, 250);
+    // fin : 1 minute après la première pression, ou à la fin du temps de la question (setInterval : marche aussi en arrière-plan)
+    const id = setInterval(() => { const s = st.current; const now = Date.now(); if (now >= endsAt - SAFETY || (s.started && now >= s.startWall + PLAY)) finishRef.current(); }, 250);
     return () => clearInterval(id);
   }, [endsAt]);
   useEffect(() => {
@@ -45,7 +58,6 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = W * dpr; cv.height = H * dpr;
     let raf = 0, last = 0, lastDist = -1;
-    const total = Math.max(10000, Math.min(120000, endsAt - SAFETY - (t0 + COUNTDOWN)));
 
     const frame = (now: number) => {
       const s = st.current;
@@ -53,8 +65,15 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
       const dt = last ? Math.min(40, now - last) : 16;
       last = now;
       const wall = Date.now();
-      const playing = wall >= t0 + COUNTDOWN && !s.over;
-      if (wall >= t0 + COUNTDOWN) setPhase((p) => (p === 'count' ? 'run' : p));
+      // avant le départ : il plane tout seul au-dessus des collines ; la première pression lance la partie
+      if (!s.started && !s.over) {
+        if (s.hold) { s.started = true; s.startX = b.x; s.startWall = wall; s.clock = 0; s.acc = 0; setPhase('run'); }
+        else {
+          b.x += CRUISE * dt; b.vx = CRUISE; b.vy = 0;
+          b.y += (cruiseY(b.x) + Math.sin(wall / 260) * 8 - b.y) * Math.min(1, dt / 200);
+        }
+      }
+      const playing = s.started && !s.over;
       if (playing) {
         s.acc += dt;
         while (s.acc >= TICK) {
@@ -63,26 +82,29 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
           if (ev === 'perfect') { s.pops.push({ text: b.fever > s.clock ? 'FIÈVRE ! 🔥' : 'Parfait !', t: wall, col: b.fever > s.clock ? '#ff5a36' : '#ffd23f' }); s.landFlash = wall; navigator.vibrate?.(15); }
           else if (ev === 'bad') { s.pops.push({ text: 'Aïe !', t: wall, col: '#ffffff' }); navigator.vibrate?.(40); }
         }
-        const d = Math.round(b.x / 10);
+        const d = Math.round((b.x - s.startX) / 10);
         if (d !== lastDist) { lastDist = d; setDist(d); }
       }
-      // ---- caméra : le bas de l'écran suit le creux le plus bas visible ; on dézoome quand il monte haut
+      // ---- caméra : le bas de l'écran suit le creux le plus bas visible. Vue dézoomée de base, et encore plus
+      // quand il va vite ou vole haut : on voit les collines qui arrivent pour savoir quand appuyer.
       const gy = ground(b.x);
       const height = gy - b.y;
       const span = W / s.zoom;
       let low = -Infinity;
-      for (let x = b.x - span * 0.3; x <= b.x + span * 0.75; x += 12) low = Math.max(low, ground(x));
+      for (let x = b.x - span * 0.25; x <= b.x + span * 0.8; x += 12) low = Math.max(low, ground(x));
       const bottom = low + 40;
-      const wantZoom = Math.max(0.3, Math.min(1, (H - 90) / Math.max(1, bottom - b.y + R)));
-      s.zoom += (wantZoom - s.zoom) * Math.min(1, dt / 350);
+      const speed = b.onGround ? b.s : Math.hypot(b.vx, b.vy);
+      const speedZoom = (0.8 - 0.24 * Math.min(1, Math.max(0, (speed - 0.6) / 1.8))) * (b.onGround ? 1 : 0.9);
+      const wantZoom = Math.max(0.28, Math.min(speedZoom, (H - 90) / Math.max(1, bottom - b.y + R)));
+      s.zoom += (wantZoom - s.zoom) * Math.min(1, dt / (wantZoom < s.zoom ? 250 : 600));
       s.camY = s.camY ? s.camY + (bottom - s.camY) * Math.min(1, dt / 300) : bottom;
-      s.camX = b.x - (W * 0.3) / s.zoom;
+      s.camX = b.x - (W * 0.25) / s.zoom;
       // ---- angle affiché : roule au sol, se redresse en vol
       if (b.onGround) s.angle = b.rot;
       else { const target = Math.round(s.angle / (Math.PI * 2)) * Math.PI * 2; s.angle += (target - s.angle) * Math.min(1, dt / 220); b.rot = s.angle; }
       // ---- dessin
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const p = Math.min(1, Math.max(0, (wall - t0 - COUNTDOWN) / total)); // avancement de la minute (le jour passe)
+      const p = s.started ? Math.min(1, Math.max(0, (wall - s.startWall) / PLAY)) : 0; // avancement de la minute (le jour passe)
       drawSky(ctx, p, s.camX);
       ctx.save();
       // monde → écran : bas de l'écran = camY (y monde), zoom autour du bas
@@ -94,7 +116,7 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
       for (const t of s.trail) { const k = (wall - t.t) / 700; star(ctx, t.x, t.y, (6 / Math.sqrt(s.zoom)) * (1 - k), t.c, 1 - k); }
       const mood = !b.onGround ? (s.hold ? 'dive' : 'fly') : s.hold ? 'dive' : 'roll';
       // vu de loin (dézoomé), on le dessine un peu plus gros pour qu'il reste bien visible
-      const big = Math.min(1.8, Math.max(1, 0.75 / s.zoom));
+      const big = Math.min(1.8, Math.max(1, 0.62 / s.zoom));
       drawPuff(ctx, b.x, b.y - R * (big - 1), s.angle, mood, wall, b.fever > s.clock, wall - s.landFlash < 250, big);
       ctx.restore();
       // ---- textes
@@ -102,7 +124,7 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
       s.pops = s.pops.filter((q) => wall - q.t < 900);
       for (const q of s.pops) { const k = (wall - q.t) / 900; text(ctx, q.text, W * 0.32, 120 - k * 30, q.col, 22, 1 - k * k); }
       if (b.fever > s.clock && playing) text(ctx, '🔥 FIÈVRE 🔥', W / 2, 40, '#ff5a36', 18, 0.75 + Math.sin(wall / 90) * 0.25);
-      if (height > 140 && !b.onGround) text(ctx, `${Math.round(height / 10)} m de haut !`, W - 80, 70, height > 600 ? '#ffd23f' : '#ffffff', height > 600 ? 17 : 13, 0.95);
+      if (s.started && height > 140 && !b.onGround) text(ctx, `${Math.round(height / 10)} m de haut !`, W - 80, 70, height > 600 ? '#ffd23f' : '#ffffff', height > 600 ? 17 : 13, 0.95);
       // sorti par le haut de l'écran : flèche + petite bulle rose à sa position
       const sy = H + s.zoom * (b.y - s.camY), sx = s.zoom * (b.x - s.camX);
       if (sy < 6) {
@@ -111,18 +133,23 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
         ctx.beginPath(); ctx.arc(0, 4, 9, 0, 7); ctx.fillStyle = '#ffb3d4'; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
         ctx.restore();
       }
-      if (playing && s.clock < 4000) text(ctx, '👆 Appuie pour plonger, lâche pour t’envoler', W / 2, 70, '#1b2433', 13, 0.9);
+      if (!s.started && !s.over) {
+        text(ctx, '👆 Appuie pour plonger !', W / 2, H * 0.3, '#ffffff', 24, 0.8 + Math.sin(wall / 180) * 0.2);
+        text(ctx, 'La minute démarre quand tu appuies', W / 2, H * 0.3 + 32, '#ffffff', 13, 0.9);
+      }
+      if (playing && s.clock < 4000) text(ctx, 'Lâche dans les montées pour t’envoler !', W / 2, 70, '#ffffff', 14, 0.9);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endsAt, t0]);
+  }, [endsAt]);
 
   const [, force] = useState(0);
   useEffect(() => { const id = setInterval(() => force((x) => x + 1), 250); return () => clearInterval(id); }, []);
-  const count = Math.max(0, Math.ceil((t0 + COUNTDOWN - Date.now()) / 1000));
-  const left = Math.max(0, Math.ceil((endsAt - SAFETY - Date.now()) / 1000));
+  const s = st.current;
+  const end = Math.min(endsAt - SAFETY, s.started ? s.startWall + PLAY : Date.now() + PLAY);
+  const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
   const press = (v: boolean) => (e: React.PointerEvent) => { e.preventDefault(); st.current.hold = v; };
 
   return (
@@ -133,10 +160,9 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
       </div>
       <div className="mg-runner-area" onPointerDown={press(true)} onPointerUp={press(false)} onPointerCancel={press(false)} onPointerLeave={press(false)}>
         <canvas ref={canvas} style={{ width: '100%', aspectRatio: `${W} / ${H}`, display: 'block', borderRadius: 16 }} />
-        {phase === 'count' && <div className="mg-overlay"><div className="mg-count anim-pop" key={count}>{count || 'GO'}</div></div>}
         {phase === 'over' && <div className="mg-overlay"><div className="mg-count" style={{ fontSize: '2em' }}>Quelle roulade !<br />🎈 {dist} m</div></div>}
       </div>
-      <div className="small muted center">Garde le doigt appuyé dans les descentes pour prendre de la vitesse, lâche avant les montées pour t’envoler. Atterris bien dans la pente !</div>
+      <div className="small muted center">Appuie pour lancer la partie. Garde le doigt appuyé dans les descentes pour prendre de la vitesse, lâche avant les montées pour t’envoler. Atterris bien dans la pente !</div>
     </div>
   );
 }
