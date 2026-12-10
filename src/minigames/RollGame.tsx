@@ -3,7 +3,7 @@
 // Le but : aller le plus loin possible en 1 minute. Personnage original (boule rose), vu de face, qui roule.
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
-import { ground, newBall, R, step, TICK, type Ball } from './rollPhysics';
+import { ground, newBall, R, step, TICK, valleyX, type Ball } from './rollPhysics';
 
 const W = 360;
 const H = 480;
@@ -73,7 +73,7 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
       let low = -Infinity;
       for (let x = b.x - span * 0.3; x <= b.x + span * 0.75; x += 12) low = Math.max(low, ground(x));
       const bottom = low + 40;
-      const wantZoom = Math.max(0.38, Math.min(1, (H - 90) / Math.max(1, bottom - b.y + R)));
+      const wantZoom = Math.max(0.3, Math.min(1, (H - 90) / Math.max(1, bottom - b.y + R)));
       s.zoom += (wantZoom - s.zoom) * Math.min(1, dt / 350);
       s.camY = s.camY ? s.camY + (bottom - s.camY) * Math.min(1, dt / 300) : bottom;
       s.camX = b.x - (W * 0.3) / s.zoom;
@@ -91,16 +91,26 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
       // traînée d'étoiles en vol
       if (!b.onGround) s.trail.push({ x: b.x - 10, y: b.y + (Math.random() - 0.5) * 16, t: wall, c: ['#ffd23f', '#ff8fab', '#ffffff'][Math.floor(Math.random() * 3)] });
       s.trail = s.trail.filter((t) => wall - t.t < 700);
-      for (const t of s.trail) { const k = (wall - t.t) / 700; star(ctx, t.x, t.y, 6 * (1 - k), t.c, 1 - k); }
+      for (const t of s.trail) { const k = (wall - t.t) / 700; star(ctx, t.x, t.y, (6 / Math.sqrt(s.zoom)) * (1 - k), t.c, 1 - k); }
       const mood = !b.onGround ? (s.hold ? 'dive' : 'fly') : s.hold ? 'dive' : 'roll';
-      drawPuff(ctx, b.x, b.y, s.angle, mood, wall, b.fever > s.clock, wall - s.landFlash < 250);
+      // vu de loin (dézoomé), on le dessine un peu plus gros pour qu'il reste bien visible
+      const big = Math.min(1.8, Math.max(1, 0.75 / s.zoom));
+      drawPuff(ctx, b.x, b.y - R * (big - 1), s.angle, mood, wall, b.fever > s.clock, wall - s.landFlash < 250, big);
       ctx.restore();
       // ---- textes
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       s.pops = s.pops.filter((q) => wall - q.t < 900);
       for (const q of s.pops) { const k = (wall - q.t) / 900; text(ctx, q.text, W * 0.32, 120 - k * 30, q.col, 22, 1 - k * k); }
       if (b.fever > s.clock && playing) text(ctx, '🔥 FIÈVRE 🔥', W / 2, 40, '#ff5a36', 18, 0.75 + Math.sin(wall / 90) * 0.25);
-      if (height > 140 && !b.onGround) text(ctx, `${Math.round(height / 10)} m de haut !`, W - 70, 70, '#ffffff', 13, 0.9);
+      if (height > 140 && !b.onGround) text(ctx, `${Math.round(height / 10)} m de haut !`, W - 80, 70, height > 600 ? '#ffd23f' : '#ffffff', height > 600 ? 17 : 13, 0.95);
+      // sorti par le haut de l'écran : flèche + petite bulle rose à sa position
+      const sy = H + s.zoom * (b.y - s.camY), sx = s.zoom * (b.x - s.camX);
+      if (sy < 6) {
+        ctx.save(); ctx.translate(sx, 22);
+        ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(9, -6); ctx.lineTo(-9, -6); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 4, 9, 0, 7); ctx.fillStyle = '#ffb3d4'; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+        ctx.restore();
+      }
       if (playing && s.clock < 4000) text(ctx, '👆 Appuie pour plonger, lâche pour t’envoler', W / 2, 70, '#1b2433', 13, 0.9);
       raf = requestAnimationFrame(frame);
     };
@@ -177,10 +187,10 @@ export function drawHills(c: C, x0: number, x1: number, bottom: number) {
   c.save(); path(); c.clip();
   // une couleur par colline (demi-période)
   // une couleur par colline, d'un creux à l'autre (les creux de la grande vague)
-  const per = Math.PI * 2 * 210, off = 210 * Math.PI / 2;
-  for (let k = Math.floor((x0 - off) / per) - 1; k <= Math.ceil((x1 - off) / per) + 1; k++) {
+  const per = valleyX(1) - valleyX(0);
+  for (let k = Math.floor((x0 - valleyX(0)) / per) - 1; k <= Math.ceil((x1 - valleyX(0)) / per) + 1; k++) {
     const [a, b2] = HILLS[((k % HILLS.length) + HILLS.length) % HILLS.length];
-    const xa = off + k * per, xb = xa + per;
+    const xa = valleyX(k), xb = xa + per;
     c.fillStyle = a; c.fillRect(xa, 0, per, bottom + 20);
     // rayures en biais
     c.fillStyle = b2;
@@ -206,14 +216,14 @@ function text(c: C, t: string, x: number, y: number, col: string, size: number, 
 }
 
 /**
- * Rondoudou (création originale) : boule rose toute ronde, touffe de duvet sur le dessus, grands yeux brillants, joues roses.
+ * Rondoudou (création originale) : boule rose toute ronde, touffe de duvet sur le dessus, petites oreilles noires dedans, grands yeux bleus, joues roses.
  * roll = roule (tout le corps tourne, visage compris) ; dive = plonge (écrasé, regard déterminé) ; fly = vole (redressé, bras qui battent).
  */
-export function drawPuff(c: C, x: number, y: number, angle: number, mood: 'roll' | 'dive' | 'fly', t: number, fever: boolean, flash: boolean) {
+export function drawPuff(c: C, x: number, y: number, angle: number, mood: 'roll' | 'dive' | 'fly', t: number, fever: boolean, flash: boolean, size = 1) {
   const r = 19, k = (R + 1) / 21; // dessin à l'échelle de la boule physique
   c.save();
   c.translate(x, y);
-  c.scale(k, k);
+  c.scale(k * size, k * size);
   // ombre douce et halo de fièvre
   if (fever) { const g = c.createRadialGradient(0, 0, r * 0.6, 0, 0, r * 2.2); g.addColorStop(0, 'rgba(255,120,60,.55)'); g.addColorStop(1, 'rgba(255,120,60,0)'); c.fillStyle = g; c.fillRect(-r * 2.2, -r * 2.2, r * 4.4, r * 4.4); }
   c.rotate(angle);
@@ -229,6 +239,15 @@ export function drawPuff(c: C, x: number, y: number, angle: number, mood: 'roll'
   }
   // pieds
   for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(sx * r * 0.45, r * 0.92, 6, 3.6, 0, 0, 7); c.fillStyle = '#f48cbb'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.6; c.stroke(); }
+  // petites oreilles pointues (dessinées derrière le corps) : rose dehors, noir dedans
+  for (const sx of [-1, 1]) {
+    c.save(); c.rotate(sx * 0.72); c.translate(0, -r + 2); c.scale(0.78, 0.78); c.translate(0, r - 2);
+    c.beginPath(); c.moveTo(-6.5, -r + 3); c.quadraticCurveTo(-3, -r - 9, 1.5, -r - 12); c.quadraticCurveTo(4, -r - 4, 6.5, -r + 3); c.closePath();
+    c.fillStyle = '#ffb3d4'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.8; c.stroke();
+    c.beginPath(); c.moveTo(-3.6, -r + 1.5); c.quadraticCurveTo(-1.5, -r - 6.5, 1.3, -r - 9); c.quadraticCurveTo(2.8, -r - 3, 3.8, -r + 1.5); c.closePath();
+    c.fillStyle = '#1d1420'; c.fill();
+    c.restore();
+  }
   // corps
   const g = c.createRadialGradient(-r * 0.35, -r * 0.4, 2, 0, 0, r * 1.1);
   g.addColorStop(0, '#ffe0ee'); g.addColorStop(0.45, '#ffb3d4'); g.addColorStop(1, '#f07fb1');
@@ -251,7 +270,12 @@ export function drawPuff(c: C, x: number, y: number, angle: number, mood: 'roll'
     const big = mood === 'fly' ? 1.15 : 1;
     for (const sx of [-1, 1]) {
       c.beginPath(); c.ellipse(sx * r * 0.36, -r * 0.08, 4.6 * big, 6 * big, 0, 0, 7); c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.6; c.stroke();
-      c.beginPath(); c.ellipse(sx * r * 0.36 + sx * 0.5, -r * 0.03, 3.2 * big, 4.3 * big, 0, 0, 7); c.fillStyle = '#3b1f4a'; c.fill();
+      // iris bleu, pupille foncée
+      const ix = sx * r * 0.36 + sx * 0.5, iy = -r * 0.03;
+      const ig = c.createRadialGradient(ix, iy + 1.5, 0.5, ix, iy, 4.4 * big);
+      ig.addColorStop(0, '#7fd3ff'); ig.addColorStop(0.6, '#2f8fd8'); ig.addColorStop(1, '#1b5fa8');
+      c.beginPath(); c.ellipse(ix, iy, 3.4 * big, 4.5 * big, 0, 0, 7); c.fillStyle = ig; c.fill();
+      c.beginPath(); c.ellipse(ix, iy + 0.3, 1.7 * big, 2.4 * big, 0, 0, 7); c.fillStyle = '#10203a'; c.fill();
       c.fillStyle = '#fff'; c.beginPath(); c.arc(sx * r * 0.36 - 1, -r * 0.18, 1.6 * big, 0, 7); c.fill(); c.beginPath(); c.arc(sx * r * 0.36 + 1.4, -r * 0.0, 0.8 * big, 0, 7); c.fill();
     }
   }

@@ -3,16 +3,23 @@
 // Coordonnées : x vers la droite, y vers le BAS (comme l'écran). Unités : px et ms. Pas fixes de 16 ms.
 
 export const TICK = 16;
-export const R = 24; // rayon de la boule (Rondoudou dessiné en grand)
 /** Réglages (modifiables par le test de réglage). */
-export const TUNE = { gN: 0.0018, gH: 0.0055, fric: 0.9997, upBrake: 0.9975, perfCos: 0.985, goodCos: 0.85, perfBoost: 1.12, badKeep: 0.6, minSpeed: 0.12, maxSpeed: 1.6 };
+export const TUNE = { hw: 230, hA0: 230, hA1: 90, hp: 2.2, gN: 0.0011, gAir: 0.0006, gH: 0.0055, fric: 0.9997, upBrake: 0.9975, perfCos: 0.985, goodCos: 0.85, perfBoost: 1.12, badKeep: 0.6, minSpeed: 0.12, maxSpeed: 2.8 };
+export const R = 24; // rayon de la boule (Rondoudou dessiné en grand)
 
-/** Hauteur du sol en x (y vers le bas) : collines régulières qui grandissent un peu avec la distance. */
+/**
+ * Hauteur du sol en x (y vers le bas). Collines pointues : h = a · ((1 + cos θ) / 2)^p — sommets serrés, pentes raides,
+ * creux arrondis. Hauteur variable d'une colline à l'autre, qui grandit avec la distance.
+ */
 export function ground(x: number): number {
-  const k = Math.min(1, x / 12000);
-  const a = 115 + 45 * k;
-  return 330 + a * Math.sin(x / 210) + 22 * Math.sin(x / 97 + 1.7) * (0.4 + 0.6 * k) + 14 * Math.sin(x / 530 + 0.5);
+  const T = TUNE;
+  const k = Math.min(1, x / 15000);
+  const th = x / T.hw;
+  const a = (T.hA0 + T.hA1 * k) * (0.82 + 0.18 * Math.sin(x / 2300 + 1));
+  return 470 - a * Math.pow((1 + Math.cos(th)) / 2, T.hp);
 }
+/** x du creux de la colline n (pour colorier une colline par couleur). */
+export const valleyX = (n: number) => TUNE.hw * Math.PI * (2 * n + 1);
 export const slope = (x: number) => (ground(x + 1) - ground(x - 1)) / 2;
 
 export interface Ball {
@@ -27,7 +34,8 @@ export function step(b: Ball, hold: boolean, t: number): 'perfect' | 'good' | 'b
   let ev: 'perfect' | 'good' | 'bad' | 'takeoff' | null = null;
   const fever = b.fever > t;
   const T = TUNE;
-  const g = hold ? T.gH : T.gN;
+  const g = hold ? T.gH : T.gN; // au sol
+  const ga = hold ? T.gH : T.gAir; // en vol : plus léger (il plane), sauf si on appuie pour plonger
   const h = TICK / 4;
   for (let i = 0; i < 4; i++) {
     if (b.onGround) {
@@ -43,7 +51,7 @@ export function step(b: Ball, hold: boolean, t: number): 'perfect' | 'good' | 'b
       const nx = b.x + dx;
       const curv = (ground(b.x + 4) + ground(b.x - 4) - 2 * ground(b.x)) / 16; // > 0 sur un sommet (y vers le bas)
       const vxg = b.s / len;
-      if (!hold && curv > 0 && vxg * vxg * curv > g * 0.9 && b.s > 0.3) {
+      if (!hold && curv > 0 && vxg * vxg * curv > T.gAir && b.s > 0.3) {
         b.onGround = false; b.vx = vxg; b.vy = (b.s * sl) / len; b.airTime = 0;
         b.x = nx; b.y = b.y + b.vy * h;
         ev = 'takeoff';
@@ -53,7 +61,7 @@ export function step(b: Ball, hold: boolean, t: number): 'perfect' | 'good' | 'b
       }
       b.rot += dx / R;
     } else {
-      b.vy += g * h;
+      b.vy += ga * h;
       b.x += b.vx * h; b.y += b.vy * h;
       b.airTime += h;
       b.rot += (b.vx * h) / R * 0.25;
