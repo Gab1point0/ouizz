@@ -70,70 +70,160 @@ export function drawHoop(c: C, swish: number) {
   c.restore();
 }
 
-/** Aniki allongé sur le dos. squash 0..1 = le ventre s'écrase au rebond. */
+/** Aniki allongé sur le dos, en train de dormir (vue de côté, tête à gauche, pieds à droite).
+ *  squash 0..1 = le ventre s'écrase au rebond ; belly = rayon actuel du ventre (respiration). */
 export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r) {
   c.save();
   c.lineJoin = 'round'; c.lineCap = 'round';
-  const stroke = (lw = 2.2) => { c.strokeStyle = OUT; c.lineWidth = lw; c.stroke(); };
-  // ombre
-  c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(190, GROUND + 3, 130, 6, 0, 0, 7); c.fill();
-  // cheveux longs étalés au sol (derrière la tête)
-  c.beginPath(); c.moveTo(HEAD.x + 4, HEAD.y - 16);
-  c.bezierCurveTo(HEAD.x - 24, HEAD.y - 22, HEAD.x - 36, HEAD.y - 6, HEAD.x - 38, GROUND - 2);
-  c.lineTo(HEAD.x - 6, GROUND - 1); c.closePath();
-  c.fillStyle = '#17120f'; c.fill(); stroke(1.8);
-  c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1.2;
-  for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(HEAD.x - 4 - k * 6, HEAD.y - 14 + k * 2); c.quadraticCurveTo(HEAD.x - 22 - k * 3, HEAD.y - 8, HEAD.x - 30 - k * 2, GROUND - 4); c.stroke(); }
-  // jambes en jean (allongées vers la droite) + pieds nus
-  c.beginPath(); c.moveTo(196, GROUND - 22); c.lineTo(292, GROUND - 19); c.quadraticCurveTo(300, GROUND - 10, 292, GROUND - 1); c.lineTo(196, GROUND - 1); c.closePath();
-  const jean = c.createLinearGradient(0, GROUND - 22, 0, GROUND); jean.addColorStop(0, '#4a78c2'); jean.addColorStop(1, '#2c4f8f');
-  c.fillStyle = jean; c.fill(); stroke();
-  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(200, GROUND - 12); c.lineTo(288, GROUND - 11); c.stroke(); c.setLineDash([]);
-  c.fillStyle = '#7a4a26'; c.fillRect(196, GROUND - 22, 6, 21); // ceinture
-  c.beginPath(); c.moveTo(292, GROUND - 18); c.quadraticCurveTo(300, GROUND - 34, 306, GROUND - 30); c.quadraticCurveTo(312, GROUND - 20, 300, GROUND - 4); c.closePath();
-  c.fillStyle = SKIN; c.fill(); stroke(1.8); // pied (orteils vers le haut)
-  // torse nu
-  c.beginPath(); c.moveTo(HEAD.x + 12, GROUND - 14); c.quadraticCurveTo(118, GROUND - 26, 140, GROUND - 26); c.lineTo(200, GROUND - 24); c.lineTo(200, GROUND - 1); c.lineTo(HEAD.x + 10, GROUND - 1); c.closePath();
-  c.fillStyle = SKIN; c.fill(); stroke();
-  // JUNIOR : le gros ventre (dôme) avec le smiley au feutre
+  const G = GROUND;
+  const line = (w = 2.2) => { c.strokeStyle = OUT; c.lineWidth = w; c.stroke(); };
+  const skinGrad = (y0: number, y1: number) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#f8d6b0'); g.addColorStop(1, SKIN_D); return g; };
+  const breath = (belly - BELLY.r) / 9; // -1..1 : la poitrine bouge un peu avec la respiration
+
+  // ombre portée
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(196, G + 3, 140, 6, 0, 0, 7); c.fill();
+
+  // ---- longue chevelure noire étalée au sol autour de la tête
+  const hx = HEAD.x + 2, hy = G - 22;
+  c.beginPath();
+  c.moveTo(hx + 10, hy - 22);
+  c.bezierCurveTo(hx - 14, hy - 32, hx - 34, hy - 20, hx - 38, G - 4);
+  c.quadraticCurveTo(hx - 26, G + 1, hx - 8, G);
+  c.quadraticCurveTo(hx + 8, G + 1, hx + 18, G - 2);
+  c.quadraticCurveTo(hx + 8, hy - 2, hx + 10, hy - 22);
+  c.closePath();
+  const hairG = c.createRadialGradient(hx - 10, hy - 8, 4, hx - 14, hy, 50); hairG.addColorStop(0, '#2c2119'); hairG.addColorStop(1, '#0b0806');
+  c.fillStyle = hairG; c.fill(); line(1.8);
+  c.strokeStyle = 'rgba(150,135,190,.35)'; c.lineWidth = 1.3;
+  for (let k2 = 0; k2 < 6; k2++) { c.beginPath(); c.moveTo(hx - 8 - k2 * 3, hy - 22 + k2 * 2); c.quadraticCurveTo(hx - 28 - k2 * 2, hy - 14 + k2 * 2, hx - 38 + k2 * 4, G - 3); c.stroke(); }
+  // ---- jambes en jean (allongées), ceinture, coutures, poche, pli du genou
+  c.beginPath();
+  c.moveTo(194, G - 23); c.quadraticCurveTo(240, G - 25, 262, G - 19); c.lineTo(290, G - 16);
+  c.quadraticCurveTo(296, G - 9, 290, G - 1); c.lineTo(194, G - 1); c.closePath();
+  const jean = c.createLinearGradient(0, G - 25, 0, G); jean.addColorStop(0, '#5b8bd6'); jean.addColorStop(0.55, '#3c68b0'); jean.addColorStop(1, '#2a4c86');
+  c.fillStyle = jean; c.fill(); line();
+  c.save(); c.clip();
+  c.strokeStyle = 'rgba(255,214,120,.8)'; c.lineWidth = 1; c.setLineDash([2.5, 2.5]);
+  c.beginPath(); c.moveTo(200, G - 11); c.quadraticCurveTo(245, G - 13, 288, G - 8); c.stroke(); // couture
+  c.beginPath(); c.moveTo(214, G - 21); c.quadraticCurveTo(222, G - 13, 234, G - 21); c.stroke(); // poche
+  c.setLineDash([]);
+  c.strokeStyle = 'rgba(20,40,80,.5)'; c.lineWidth = 1.4;
+  for (const x of [252, 256, 260]) { c.beginPath(); c.moveTo(x, G - 20); c.quadraticCurveTo(x + 2, G - 14, x - 1, G - 9); c.stroke(); } // pli du genou
+  c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(194, G - 23, 100, 5);
+  c.restore();
+  // ceinture + boucle
+  c.beginPath(); c.rect(192, G - 24, 9, 23); c.fillStyle = '#6b3f1f'; c.fill(); line(1.6);
+  c.beginPath(); c.rect(190, G - 17, 13, 8); c.fillStyle = '#d4b04a'; c.fill(); line(1.4);
+  // pied nu, orteils vers le ciel
+  c.beginPath();
+  c.moveTo(289, G - 15); c.quadraticCurveTo(296, G - 36, 305, G - 34);
+  c.quadraticCurveTo(311, G - 30, 309, G - 22); c.quadraticCurveTo(306, G - 8, 296, G - 1); c.lineTo(289, G - 1); c.closePath();
+  c.fillStyle = skinGrad(G - 36, G); c.fill(); line(2);
+  c.fillStyle = SKIN; c.strokeStyle = OUT; c.lineWidth = 1.3;
+  for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(300 + i * 2.4, G - 36 + i * 1.2, 2.4, 2, 0.3, 0, 7); c.fill(); c.stroke(); }
+
+  // ---- torse nu (poitrine qui bouge un peu)
+  const chest = G - 27 - breath * 1.5;
+  c.beginPath();
+  c.moveTo(hx + 14, G - 12);
+  c.quadraticCurveTo(110, G - 26, 124, chest);
+  c.quadraticCurveTo(136, chest - 3, 146, G - 24);
+  c.lineTo(198, G - 24); c.lineTo(198, G - 1); c.lineTo(hx + 12, G - 1); c.closePath();
+  c.fillStyle = skinGrad(chest, G); c.fill(); line();
+  c.strokeStyle = 'rgba(150,90,60,.45)'; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(122, chest + 4); c.quadraticCurveTo(132, chest + 8, 140, chest + 3); c.stroke(); // pectoral
+  c.fillStyle = '#c47a5a'; c.beginPath(); c.ellipse(131, chest + 1.5, 2.2, 1.4, 0, 0, 7); c.fill(); // téton
+
+  // ---- JUNIOR : le gros ventre (dôme qui respire) avec le smiley au feutre
   const k = 1 - squash * 0.16;
   c.save();
   c.translate(BELLY.x, BELLY.y); c.scale(1 + squash * 0.08, k);
-  const g0 = belly / BELLY.r; // respiration : tout le ventre (et le smiley) gonfle et dégonfle
+  const g0 = belly / BELLY.r;
   c.scale(g0, g0);
-  c.beginPath(); c.arc(0, 0, BELLY.r, Math.PI, 0); c.closePath();
-  const bg = c.createRadialGradient(-12, -30, 4, 0, -10, BELLY.r + 6); bg.addColorStop(0, '#ffe2c4'); bg.addColorStop(0.6, SKIN); bg.addColorStop(1, SKIN_D);
-  c.fillStyle = bg; c.fill(); stroke(2.4);
-  // smiley dessiné au feutre
-  c.strokeStyle = '#111'; c.fillStyle = '#111'; c.lineWidth = 2.6;
-  c.beginPath(); c.ellipse(-12, -24, 3, 4.5, 0, 0, 7); c.fill();
-  c.beginPath(); c.ellipse(12, -24, 3, 4.5, 0, 0, 7); c.fill();
-  c.beginPath(); c.arc(0, -16, 15, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke();
-  c.fillStyle = '#c98a5f'; c.beginPath(); c.ellipse(0, -9, 2.2, 1.6, 0, 0, 7); c.fill(); // nombril
-  c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(-20, -30, 7, 4, -0.6, 0, 7); c.fill();
+  const R = BELLY.r;
+  c.beginPath(); c.arc(0, 0, R, Math.PI, 0); c.closePath();
+  const bg = c.createRadialGradient(-14, -30, 3, 0, -6, R + 8);
+  bg.addColorStop(0, '#ffe7cd'); bg.addColorStop(0.55, '#f6cda4'); bg.addColorStop(1, '#d9a27a');
+  c.fillStyle = bg; c.fill(); line(2.6);
+  // ombre de la base et reflet brillant
+  c.save(); c.beginPath(); c.arc(0, 0, R, Math.PI, 0); c.closePath(); c.clip();
+  c.fillStyle = 'rgba(140,80,50,.18)'; c.fillRect(-R, -8, R * 2, 8);
+  c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.ellipse(-18, -31, 11, 5, -0.55, 0, 7); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.ellipse(-6, -38, 4, 2, -0.3, 0, 7); c.fill();
   c.restore();
-  // bras le long du corps
-  c.beginPath(); c.moveTo(112, GROUND - 16); c.quadraticCurveTo(150, GROUND - 10, 196, GROUND - 12); c.lineWidth = 9; c.strokeStyle = OUT; c.stroke(); c.lineWidth = 6; c.strokeStyle = SKIN; c.stroke();
-  c.beginPath(); c.arc(198, GROUND - 12, 5, 0, 7); c.fillStyle = SKIN; c.fill(); stroke(1.6);
-  // tête de profil, visage vers le ciel
-  c.beginPath(); c.arc(HEAD.x, HEAD.y - 2, HEAD.r, 0, 7); c.fillStyle = SKIN; c.fill(); stroke(2.2);
-  // frange / cheveux sur le haut du crâne
-  c.beginPath(); c.arc(HEAD.x, HEAD.y - 2, HEAD.r + 1, Math.PI * 0.95, Math.PI * 1.6); c.lineTo(HEAD.x - 2, HEAD.y - 4); c.closePath(); c.fillStyle = '#17120f'; c.fill();
-  // nez (vers le haut), œil bridé fermé et souriant, sourcil, bouche
-  c.beginPath(); c.moveTo(HEAD.x + 4, HEAD.y - 18); c.quadraticCurveTo(HEAD.x + 8, HEAD.y - 26, HEAD.x + 11, HEAD.y - 17); c.fillStyle = SKIN; c.fill(); stroke(1.8);
-  c.strokeStyle = OUT; c.lineWidth = 1.8;
-  c.beginPath(); c.moveTo(HEAD.x - 6, HEAD.y - 13); c.quadraticCurveTo(HEAD.x - 1, HEAD.y - 16, HEAD.x + 3, HEAD.y - 13); c.stroke(); // œil (fente)
-  c.beginPath(); c.moveTo(HEAD.x - 7, HEAD.y - 18); c.lineTo(HEAD.x + 2, HEAD.y - 19); c.stroke(); // sourcil
-  c.beginPath(); c.moveTo(HEAD.x + 13, HEAD.y - 10); c.quadraticCurveTo(HEAD.x + 15, HEAD.y - 5, HEAD.x + 12, HEAD.y - 2); c.stroke(); // bouche
-  c.fillStyle = 'rgba(255,120,120,.35)'; c.beginPath(); c.ellipse(HEAD.x + 4, HEAD.y - 7, 4, 2.5, 0, 0, 7); c.fill();
-  // « Z z z » animés : il dort profondément
+  // smiley au feutre noir (trait un peu irrégulier)
+  c.strokeStyle = '#141414'; c.fillStyle = '#141414'; c.lineCap = 'round';
+  c.beginPath(); c.ellipse(-12, -25, 3.2, 5, -0.1, 0, 7); c.fill();
+  c.beginPath(); c.ellipse(12, -25, 3.2, 5, 0.1, 0, 7); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.arc(-11, -27, 1, 0, 7); c.fill(); c.beginPath(); c.arc(13, -27, 1, 0, 7); c.fill();
+  c.lineWidth = 3;
+  c.beginPath(); c.moveTo(-17, -16); c.bezierCurveTo(-10, -5, 10, -5, 17, -16); c.stroke();
+  c.lineWidth = 2; c.beginPath(); c.moveTo(-19, -18); c.lineTo(-15, -15); c.stroke(); c.beginPath(); c.moveTo(19, -18); c.lineTo(15, -15); c.stroke();
+  // nombril
+  c.fillStyle = '#b77b57'; c.beginPath(); c.ellipse(0, -8, 2.6, 1.8, 0, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(120,60,40,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(0, -8.6, 2.4, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+  c.restore();
+
+  // ---- bras de devant, posé le long du corps, main ouverte au sol
+  c.beginPath(); c.moveTo(116, G - 16); c.quadraticCurveTo(150, G - 6, 186, G - 9);
+  c.lineWidth = 12; c.strokeStyle = OUT; c.stroke(); c.lineWidth = 9; c.strokeStyle = SKIN; c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(124, G - 18); c.quadraticCurveTo(150, G - 10, 178, G - 12); c.stroke();
+  c.beginPath(); c.ellipse(191, G - 8, 7, 5, 0.1, 0, 7); c.fillStyle = SKIN; c.fill(); line(1.8); // main
+  c.strokeStyle = OUT; c.lineWidth = 1.1;
+  for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(194 + i * 1.8, G - 12); c.lineTo(196 + i * 1.8, G - 6); c.stroke(); }
+
+  // ---- tête : visage de face, couché (le haut du crâne vers la gauche, le menton vers le corps)
+  // cou
+  c.beginPath(); c.moveTo(hx + 14, hy - 7); c.quadraticCurveTo(hx + 22, hy - 4, hx + 24, G - 13); c.lineTo(hx + 22, G - 2); c.lineTo(hx + 12, G - 2); c.closePath();
+  c.fillStyle = SKIN_D; c.fill(); line(1.8);
+  c.save();
+  c.translate(hx, hy); c.rotate(-Math.PI / 2); // repère du visage : y vers le bas = vers le corps
+  // oreilles
+  for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(sx * 18, 2, 4, 6, 0, 0, 7); c.fillStyle = SKIN_D; c.fill(); line(1.6); }
+  // visage
+  c.beginPath(); c.ellipse(0, 1, 17, 20, 0, 0, 7);
+  const fg = c.createRadialGradient(-5, -4, 2, 0, 2, 22); fg.addColorStop(0, '#ffe3c6'); fg.addColorStop(1, '#e9b58c');
+  c.fillStyle = fg; c.fill(); line(2.2);
+  // frange et cheveux sur le front
+  c.beginPath();
+  c.moveTo(-18, 4); c.quadraticCurveTo(-20, -20, 0, -21); c.quadraticCurveTo(20, -20, 18, 4);
+  c.quadraticCurveTo(14, -8, 8, -9); c.quadraticCurveTo(3, -6, -1, -10); c.quadraticCurveTo(-6, -6, -10, -9); c.quadraticCurveTo(-15, -6, -18, 4);
+  c.closePath(); c.fillStyle = '#120d0a'; c.fill(); line(1.6);
+  c.strokeStyle = 'rgba(160,145,200,.45)'; c.lineWidth = 1.2;
+  c.beginPath(); c.moveTo(-10, -17); c.quadraticCurveTo(-4, -19, 2, -18); c.stroke();
+  // sourcils
+  c.strokeStyle = '#120d0a'; c.lineWidth = 2.4;
+  c.beginPath(); c.moveTo(-12, -4); c.quadraticCurveTo(-8, -6.5, -3, -5); c.stroke();
+  c.beginPath(); c.moveTo(12, -4); c.quadraticCurveTo(8, -6.5, 3, -5); c.stroke();
+  // yeux bridés fermés (il dort) + cils
+  c.strokeStyle = OUT; c.lineWidth = 1.9;
+  c.beginPath(); c.moveTo(-12, 1); c.quadraticCurveTo(-7.5, 3.5, -3, 0.5); c.stroke();
+  c.beginPath(); c.moveTo(12, 1); c.quadraticCurveTo(7.5, 3.5, 3, 0.5); c.stroke();
+  c.lineWidth = 1;
+  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const x = sx * (10 - i * 2.6); c.beginPath(); c.moveTo(x, 2.4); c.lineTo(x + sx * 0.6, 4.4); c.stroke(); }
+  // joues rosées
+  c.fillStyle = 'rgba(255,120,110,.35)';
+  c.beginPath(); c.ellipse(-10, 8, 4, 2.6, 0, 0, 7); c.fill();
+  c.beginPath(); c.ellipse(10, 8, 4, 2.6, 0, 0, 7); c.fill();
+  // nez
+  c.strokeStyle = 'rgba(120,70,45,.8)'; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(-1.5, 5); c.quadraticCurveTo(0, 9, 2.2, 8.5); c.stroke();
+  // bouche : il dort la bouche entrouverte
+  c.beginPath(); c.ellipse(0, 14, 3, 2.2, 0, 0, 7); c.fillStyle = '#7a2a22'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.2; c.stroke();
+  c.fillStyle = '#ff8a8a'; c.beginPath(); c.ellipse(0, 15, 1.8, 0.9, 0, 0, 7); c.fill();
+  // petite bulle de sieste qui gonfle et dégonfle avec la respiration
+  const bub = 2.5 + Math.max(0, breath) * 3.5;
+  c.beginPath(); c.arc(4, 17 + bub, bub, 0, 7); c.fillStyle = 'rgba(200,235,255,.55)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1; c.stroke();
+  c.restore();
+
+  // ---- « Z z z » animés : il dort profondément
   for (let i = 0; i < 3; i++) {
-    const k = ((t / 1600) + i / 3) % 1;
-    const size = 11 + k * 14;
+    const kz = ((t / 1600) + i / 3) % 1;
+    const size = 11 + kz * 14;
     c.save();
-    c.globalAlpha = Math.sin(k * Math.PI);
-    c.translate(HEAD.x + 10 + k * 34 + Math.sin(k * 6 + i) * 4, HEAD.y - 30 - k * 70);
-    c.rotate(-0.2 + Math.sin(k * 4) * 0.15);
+    c.globalAlpha = Math.sin(kz * Math.PI);
+    c.translate(hx + 10 + kz * 34 + Math.sin(kz * 6 + i) * 4, hy - 30 - kz * 70);
+    c.rotate(-0.2 + Math.sin(kz * 4) * 0.15);
     c.font = `900 ${size}px "Arial Black", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     c.strokeStyle = '#3a2f6b'; c.lineWidth = 4; c.strokeText('Z', 0, 0);
     c.fillStyle = '#ffffff'; c.fillText('Z', 0, 0);

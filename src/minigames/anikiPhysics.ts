@@ -13,19 +13,33 @@ export const MAX_PULL = 95;
 export const TICK = 16;
 export const SLING = { x: 46, y: 300 };
 /** Ventre de Junior : disque rebondissant (seule la partie au-dessus du torse dépasse). */
-export const BELLY = { x: 176, y: 370, r: 44, e: 1.9 }; // e > 1 : vrai trampoline, renvoie la balle plus haut
-export const BREATH = { ms: 3600, amp: 9 }; // une respiration toutes les 3,6 s, le ventre gagne/perd 9 px
+export const BELLY = { x: 176, y: 370, r: 44, e: 1.75 }; // e > 1 : trampoline, renvoie la balle plus haut
+export const BREATH = { ms: 3600, amp: 9, calm: 7000, wild: 16000 }; // respiration régulière jusqu'à 7 s, puis de plus en plus irrégulière (au max à 16 s)
 export const HEAD = { x: 92, y: 366, r: 17, e: 0.35 };
-export const RIM = { y: 178, left: 272, right: 331, r: 3 };
+export const RIM = { y: 178, left: 278, right: 331, r: 3 };
 export const BOARD = { x: 334, top: 104, bottom: 200 };
 
 export interface Ball { x: number; y: number; vx: number; vy: number; rot: number }
 export interface Events { belly: boolean; score: boolean; rim: boolean; board: boolean }
 
-/** Rayon du ventre à l'instant t (ms) : respiration lente, un peu irrégulière. */
+/** 0 au début (respiration régulière) → 1 (respiration très irrégulière). Transition douce. */
+const chaos = (t: number) => { const k = Math.min(1, Math.max(0, (t - BREATH.calm) / (BREATH.wild - BREATH.calm))); return k * k * (3 - 2 * k); };
+/** Intégrale de sin(t/p) : sert à faire varier la vitesse de respiration sans à-coups. */
+const ic = (t: number, p: number, ph: number) => -p * Math.cos(t / p + ph);
+
+/**
+ * Rayon du ventre à l'instant t (ms de jeu, même horloge pour tout le monde).
+ * Au début : respiration régulière. Ensuite : accélérations, ralentissements, grandes et petites respirations, petits ronflements.
+ * Fonction fixe du temps → la trajectoire affichée reste exacte, mais elle devient bien plus dure à anticiper.
+ */
 export function bellyR(t: number): number {
-  const a = (t / BREATH.ms) * Math.PI * 2;
-  return BELLY.r + BREATH.amp * (Math.sin(a) * 0.85 + Math.sin(a * 0.5 + 1) * 0.15);
+  const w = (Math.PI * 2) / BREATH.ms;
+  // phase = ∫ vitesse : la vitesse varie de -55 % à +80 % quand c'est le chaos
+  const k = chaos(t);
+  const phase = w * t + k * w * (0.45 * ic(t, 2300, 0.7) + 0.3 * ic(t, 1250, 2.1) + 0.2 * ic(t, 610, 4.4)) / 1;
+  const amp = BREATH.amp * (1 + k * (0.45 * Math.sin(t / 1900 + 1.3) + 0.25 * Math.sin(t / 830 + 0.4)));
+  const snore = k * 3 * Math.max(0, Math.sin(t / 470 + 2)) ** 6; // petits hoquets / ronflements
+  return BELLY.r + amp * (Math.sin(phase) * 0.85 + Math.sin(phase * 0.5 + 1) * 0.15) + snore;
 }
 /** Vitesse de gonflement (px/ms) : le ventre pousse un peu la balle quand il inspire. */
 const bellyV = (t: number) => (bellyR(t + 1) - bellyR(t - 1)) / 2;
