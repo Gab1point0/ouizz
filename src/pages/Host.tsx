@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { appUrl, Confetti, go, Modal, QR, ReactionsLayer, Timer, type FloatingReaction } from '../components/common';
 import { qlookOf, resolveLook, Styled } from '../style';
 import { MinigameStage, Results, StageAnswers, StageMedia } from '../components/results';
-import { MediaView } from '../components/MediaPlayer';
+import { BlindPlayer, MediaView, type PlayState } from '../components/MediaPlayer';
 import { clearSavedGame, HostGame, loadSavedGame, newPin, type HostSnapshot } from '../game/host';
 import { openTransport } from '../net/transport';
 import { isScored, QT, questionProblems } from '../qtypes';
@@ -14,7 +14,8 @@ import { play, playPodiumJingle, setMusicEnabled, setSoundEnabled, setSoundPack,
 import { getQuiz, saveQuiz, saveReport } from '../storage';
 import { themeStyle } from '../themes';
 import { DEFAULT_SETTINGS, type GameSettings, type Quiz } from '../types';
-import { download, uid } from '../util';
+import { download, uid, youtubeId } from '../util';
+import type { Question } from '../types';
 
 export function HostPage({ quizId, preview }: { quizId: string; preview?: { pin: string; q: number } }) {
   const [quiz, setQuiz] = useState<Quiz | null | undefined>(undefined);
@@ -201,6 +202,16 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   const mediaPaused = hasVideo ? userPaused || s.pausedLeft !== undefined || buzzing : undefined;
   const mediaControl = { paused: mediaPaused, restartKey, reveal: showVideo };
 
+  // ---- blind test YouTube : un seul lecteur, préchargé avant la question ----
+  const isBlind = (x?: Question) => !!x && x.media?.kind === 'video' && !!x.media.audioOnly && !!youtubeId(x.media.src);
+  const nextQ = s.idx + 1 < s.order.length ? game.qs[s.order[s.idx + 1]] : undefined;
+  const blindQ = isBlind(q) && (s.phase === 'ready' || s.phase === 'question' || s.phase === 'reveal') ? q
+    : (s.phase === 'lobby' || s.phase === 'reveal' || s.phase === 'leaderboard' || (s.phase === 'question' && !isBlind(q))) && isBlind(nextQ) ? nextQ : undefined;
+  const blindPlay = !!blindQ && blindQ === q && (s.phase === 'question' || (s.phase === 'reveal' && !!q?.media?.revealVideo));
+  const [blindState, setBlindState] = useState<PlayState>('loading');
+  useEffect(() => { setBlindState('loading'); }, [blindQ?.id]);
+  const blindView = isBlind(q) && s.phase === 'question' ? { state: blindState, show: showVideo } : undefined;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
@@ -258,6 +269,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   return (
     <Styled look={look} attrs={{ 'data-phase': s.phase, 'data-qtype': q?.type }}>
       <ReactionsLayer items={reactions} />
+      {blindQ?.media && <BlindPlayer key={blindQ.id} media={blindQ.media} play={blindPlay} paused={s.phase === 'question' ? !!mediaPaused : false} restartKey={blindQ === q ? restartKey : 0} onState={setBlindState} />}
       {qrOpen && (
         <Modal onClose={() => setQrOpen(false)}>
           <div className="col center" style={{ alignItems: 'center', gap: 12 }}>
@@ -331,7 +343,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
             </div>
             {(q.title || q.type !== 'slide') && <div className="stage-title anim-down"><QTitle title={q.title} minigame={q.minigame} /></div>}
             <div className={`stage-body layout-${look.layout}`}>
-              <StageMedia q={q} control={mediaControl} />
+              <StageMedia q={q} control={mediaControl} blind={blindView} />
               {q.type === 'slide' && q.body && <div className="card anim-slide" style={{ fontSize: '1.5em', whiteSpace: 'pre-wrap', maxWidth: 1100 }}><Rich text={q.body} /></div>}
               {q.type === 'buzzer' ? (
                 <BuzzPanel game={game} showAnswer={showAnswer} onToggle={() => setShowAnswer((x) => !x)} />
@@ -360,7 +372,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
             </div>
             <div className="stage-title"><QTitle title={q.title} minigame={q.minigame} /></div>
             <div className="stage-body" style={{ flexDirection: 'column' }}>
-              {q.media?.kind === 'video' && q.media.audioOnly && q.media.revealVideo && <MediaView media={{ ...q.media, audioOnly: false }} />}
+              {q.media?.kind === 'video' && q.media.audioOnly && q.media.revealVideo && (isBlind(q) ? <div className="blind-slot" data-blind-slot /> : <MediaView media={{ ...q.media, audioOnly: false }} />)}
               <Results game={game} q={q} pq={pq} reveal />
               {q.note && <div className="card anim-slide" style={{ maxWidth: 900 }}>💡 {q.note}</div>}
             </div>

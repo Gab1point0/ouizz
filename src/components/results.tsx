@@ -11,7 +11,7 @@ import { labelFor, tile, TileLabel, useLook } from '../style';
 import { answerColor } from './common';
 import { ZoneShapes } from './ZoneShapes';
 import { zonesOf } from '../zones';
-import { MediaView, type PlayerControl } from './MediaPlayer';
+import { AudioOnlyVisual, MediaView, type PlayerControl, type PlayState } from './MediaPlayer';
 
 interface Props { game: HostGame; q: Question; pq: PubQuestion; reveal: boolean }
 
@@ -406,7 +406,9 @@ export function StageAnswers({ q, pq }: { q: Question; pq: PubQuestion }) {
   return null;
 }
 
-export function StageMedia({ q, control }: { q: Question; control?: PlayerControl }) {
+/** Blind test YouTube : le lecteur est monté à part (BlindPlayer) ; ici on montre l'animation, ou l'emplacement de la vidéo. */
+export function StageMedia({ q, control, blind }: { q: Question; control?: PlayerControl; blind?: { state: PlayState; show: boolean } }) {
+  if (blind) return blind.show ? <div className="blind-slot" data-blind-slot /> : <AudioOnlyVisual state={blind.state} />;
   if (!q.media) return q.speech ? <div className="speech-badge anim-pop" title="Lecture à voix haute"><span>🗣️</span><span className="eq"><i /><i /><i /><i /></span></div> : null;
   return <MediaView media={q.media} control={control} />;
 }

@@ -459,3 +459,16 @@ table.results th, table.results td { padding: 6px 8px; border-bottom: 1px solid 
 .shrink-title { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.12; }
 .shrink-title > span { display: block; }
 .type-btn .shrink-title { align-items: flex-start; font-size: 1.5em; }
+
+/* Blind test : chargement puis écoute */
+.ao-loading { height: 110px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.ao-spinner { width: 54px; height: 54px; border-radius: 50%; border: 6px solid rgba(127,127,127,.25); border-top-color: var(--accent); animation: spin .9s linear infinite; }
+.ao-dots { display: flex; gap: 8px; }
+.ao-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: ao-dot 1s ease-in-out infinite; }
+.ao-dots i:nth-child(2) { animation-delay: .15s; } .ao-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes ao-dot { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.audio-only.is-loading .audio-label { opacity: .8; }
+.blind-player.shown { position: fixed; border-radius: 14px; overflow: hidden; transition: opacity .2s; }
+.blind-player.shown .stage-video { width: 100%; height: 100%; border-radius: 14px; }
+.blind-slot { width: min(900px, 100%); aspect-ratio: 16 / 9; border-radius: 14px; background: rgba(0,0,0,.35); }
