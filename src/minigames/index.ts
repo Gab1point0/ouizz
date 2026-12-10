@@ -8,6 +8,7 @@ import { DatingSim } from './DatingSim';
 import { FlapEmile } from './FlapEmile';
 import { CalculMental } from './CalculMental';
 import { BelosSpiders } from './BelosSpiders';
+import { AnikiJunior } from './AnikiJunior';
 
 export interface MinigameProps {
   /** heure (Date.now) de fin de la question : le jeu s'arrête juste avant et envoie le score */
@@ -66,6 +67,11 @@ export const MINIGAMES: MinigameDef[] = [
     id: 'belos', name: 'Belos vs Spiders', icon: '🕷️', unit: 'pts', time: 0, endless: true, Component: BelosSpiders,
     pitch: 'Belos le spartiate doit survivre dans une grotte : joystick pour esquiver les araignées (petites = rapides), les toiles ralentissent, le verre des potions rouges fait perdre 5 % de vitesse en y entrant puis à chaque seconde dedans, jusqu’à la fin. 3 vies, 10 pts par seconde.',
     howTo: 'Esquivez les araignées au joystick ! Toiles = ralenti, verre rouge = −5 % de vitesse par passage et par seconde dedans. 3 vies.',
+  },
+  {
+    id: 'aniki', name: 'NBA Aniki Junior Challenge', icon: '🏀', unit: '🏀', time: 45, Component: AnikiJunior,
+    pitch: 'Au lance-pierre, tire le ballon pour qu’il rebondisse sur Junior (le gros ventre au smiley d’Aniki, allongé par terre) puis rentre dans le panier. 1 point par panier.',
+    howTo: 'Tirez en arrière, lâchez : rebond sur Junior puis panier ! Sans Junior, ça compte pas.',
   },
 ];
 
