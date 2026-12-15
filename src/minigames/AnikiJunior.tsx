@@ -6,7 +6,7 @@ import type { MinigameProps } from './index';
 import { BELLY, GROUND, H, MAX_PULL, RIM, SLING, TICK, W, bellyR, launch, predict, step, type Ball } from './anikiPhysics';
 import { drawAniki, drawBall, drawBand, drawHoop, makeCourt, popText } from './anikiArt';
 
-const COUNTDOWN = 3000;
+import { COUNTDOWN } from './countdown';
 const SAFETY = 700;
 
 interface Pop { text: string; x: number; y: number; t: number; col: string; size: number }

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
 import { drawCalculs } from './calculs';
 
-const COUNTDOWN = 3000;
+import { COUNTDOWN } from './countdown';
 const SAFETY = 700;
 const ANSWER = '67';
 

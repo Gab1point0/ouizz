@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
 
-const COUNTDOWN = 3000;
+import { COUNTDOWN } from './countdown';
 const SAFETY = 700; // on envoie le score un peu avant la fin de la question
 
 export function SixSeven({ endsAt, onFinish }: MinigameProps) {

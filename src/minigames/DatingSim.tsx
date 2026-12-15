@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
 
-const COUNTDOWN = 3000;
+import { COUNTDOWN } from './countdown';
 const SAFETY = 700;
 const FIELD_W = 100; // unités : % de la largeur
 const FIELD_H = 130; // hauteur de la zone en % de la largeur (zone 100 × 130)

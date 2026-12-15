@@ -11,7 +11,7 @@ const GROUND_Y = 430; // sol à l'écran quand la caméra est en bas
 const FH = 24; // hauteur d'un étage
 const BASE_W = 124;
 const PERFECT = 4; // px de tolérance pour un lâcher parfait
-const COUNTDOWN = 3000;
+import { COUNTDOWN } from './countdown';
 const COLORS = [ // couleurs militaires (main / clair / foncé)
   { main: '#5b6b45', light: '#7d8f63', dark: '#38442a' }, // vert olive
   { main: '#7b848c', light: '#a3acb3', dark: '#4b5258' }, // gris acier

@@ -2,6 +2,7 @@
 // décoller des sommets. Atterrir bien dans la pente = élan (« Parfait ! ») ; 3 parfaits d'affilée = fièvre.
 // Le but : aller le plus loin possible en 1 minute. Personnage original (boule rose), vu de face, qui roule.
 // Départ : Rondoudou plane déjà en l'air avec de la vitesse ; la minute et les mètres démarrent à la première pression.
+import { COUNTDOWN } from './countdown';
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
 import { ground, newBall, R, step, TICK, valleyX, type Ball } from './rollPhysics';
@@ -30,6 +31,7 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
   if (import.meta.env.DEV) (window as unknown as { __roll?: St }).__roll = st.current;
   const [dist, setDist] = useState(0);
   const [phase, setPhase] = useState<'wait' | 'run' | 'over'>('wait');
+  const [t0] = useState(() => Date.now());
   const done = useRef(false);
   const finishRef = useRef(() => {});
   finishRef.current = () => {
@@ -67,7 +69,8 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
       const wall = Date.now();
       // avant le départ : il plane tout seul au-dessus des collines ; la première pression lance la partie
       if (!s.started && !s.over) {
-        if (s.hold) { s.started = true; s.startX = b.x; s.startWall = wall; s.clock = 0; s.acc = 0; setPhase('run'); }
+        // pendant le compte à rebours (le temps de lire les règles), appuyer ne lance pas encore la partie
+        if (s.hold && wall >= t0 + COUNTDOWN) { s.started = true; s.startX = b.x; s.startWall = wall; s.clock = 0; s.acc = 0; setPhase('run'); }
         else {
           b.x += CRUISE * dt; b.vx = CRUISE; b.vy = 0;
           b.y += (cruiseY(b.x) + Math.sin(wall / 260) * 8 - b.y) * Math.min(1, dt / 200);
@@ -133,7 +136,7 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
         ctx.beginPath(); ctx.arc(0, 4, 9, 0, 7); ctx.fillStyle = '#ffb3d4'; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
         ctx.restore();
       }
-      if (!s.started && !s.over) {
+      if (!s.started && !s.over && wall >= t0 + COUNTDOWN) {
         text(ctx, '👆 Appuie pour plonger !', W / 2, H * 0.3, '#ffffff', 24, 0.8 + Math.sin(wall / 180) * 0.2);
         text(ctx, 'La minute démarre quand tu appuies', W / 2, H * 0.3 + 32, '#ffffff', 13, 0.9);
       }
@@ -150,6 +153,7 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
   const s = st.current;
   const end = Math.min(endsAt - SAFETY, s.started ? s.startWall + PLAY : Date.now() + PLAY);
   const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+  const count = Math.max(0, Math.ceil((t0 + COUNTDOWN - Date.now()) / 1000));
   const press = (v: boolean) => (e: React.PointerEvent) => { e.preventDefault(); st.current.hold = v; };
 
   return (
@@ -160,6 +164,7 @@ export function RollGame({ endsAt, onFinish }: MinigameProps) {
       </div>
       <div className="mg-runner-area" onPointerDown={press(true)} onPointerUp={press(false)} onPointerCancel={press(false)} onPointerLeave={press(false)}>
         <canvas ref={canvas} style={{ width: '100%', aspectRatio: `${W} / ${H}`, display: 'block', borderRadius: 16 }} />
+        {phase === 'wait' && count > 0 && <div className="mg-overlay"><div className="mg-count anim-pop" key={count}>{count}</div></div>}
         {phase === 'over' && <div className="mg-overlay"><div className="mg-count" style={{ fontSize: '2em' }}>Quelle roulade !<br />🎈 {dist} m</div></div>}
       </div>
       <div className="small muted center">Appuie pour lancer la partie. Garde le doigt appuyé dans les descentes pour prendre de la vitesse, lâche avant les montées pour t’envoler. Atterris bien dans la pente !</div>

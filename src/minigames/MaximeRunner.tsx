@@ -15,7 +15,7 @@ const GRAVITY = 0.0028;
 const JUMP_V = -0.64; // un saut ≈ 73 px
 const TACO_H = 80; // un peu plus haut qu'un saut simple (≈ 73 px) → double saut
 const SIGN_BOTTOM = GROUND - 54; // bas de l'enseigne : debout (74 px) on la prend, baissé (44 px) on passe
-const COUNTDOWN = 3000;
+import { COUNTDOWN } from './countdown';
 const SAFETY = 700;
 const SWIPE = 18;
 const THIN_AT = 700; // score où Maxime a fini de maigrir

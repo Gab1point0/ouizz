@@ -1,6 +1,7 @@
 // Grand écran de l'animateur : préparation, salle d'attente (QR code), questions, résultats, podium.
 import { musicKey, sameMusic, SlideMusicPlayer } from '../slideMusic';
 import { QTitle } from '../minigames/Title';
+import { questionTime } from '../minigames';
 import { speak, stopSpeaking } from '../speech';
 import { Rich } from '../components/Rich';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -236,7 +237,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
 
   const players = game.ranking();
   const online = players.filter((p) => game.isOnline(p));
-  const total = q ? (s.sub === 'vote' ? Math.max(20, Math.round(q.time / 2)) : s.phase === 'ready' ? s.settings.readTime : q.time) * 1000 : 0;
+  const total = q ? (s.sub === 'vote' ? Math.max(20, Math.round(q.time / 2)) : s.phase === 'ready' ? s.settings.readTime : questionTime(q)) * 1000 : 0;
 
   const nextLabel: Record<string, string> = {
     lobby: 'Commencer', ready: 'Afficher les réponses', question: q?.type === 'slide' ? 'Suivant' : s.sub === 'ideas' ? 'Passer au vote' : 'Révéler',

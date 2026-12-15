@@ -59,7 +59,7 @@ try {
     const [fast, slow] = players;
     await fast.bringToFront();
     await wf(fast, (id) => !!document.querySelector(id === '67' ? '.mg-hand' : (id === 'maxime' || id === 'flap' || id === 'belos') ? '.mg-runner canvas' : id === 'calcul' ? '.mc-pad' : '.ds-field'), 10000, id);
-    await sleep(3200); // compte à rebours
+    await sleep(5200); // compte à rebours (5 s)
     if (id === '67') {
       // le joueur rapide tape 40 fois en alternant, le lent 10 fois
       for (const [p, n] of [[fast, 40], [slow, 10]]) {

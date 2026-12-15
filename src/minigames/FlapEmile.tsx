@@ -13,7 +13,7 @@ const GRAVITY = 0.0013;
 const FLAP = -0.4;
 const GAP0 = 165; // ouverture au départ, se resserre
 const TREE_W = 62;
-const COUNTDOWN = 3000;
+import { COUNTDOWN } from './countdown';
 const SAFETY = 700;
 
 interface Tree { x: number; gapY: number; gap: number; passed: boolean; monkey: boolean; threwAt: number }

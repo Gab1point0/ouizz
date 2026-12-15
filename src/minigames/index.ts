@@ -1,6 +1,7 @@
 // Mini-jeux joués sur le téléphone pendant une question de type « minigame ».
 // Chaque joueur fait un score ; à la révélation, le meilleur score gagne tous les points, les autres au prorata.
 // Ajouter un mini-jeu = un composant (props MinigameProps) + une entrée dans MINIGAMES. Rien d'autre à toucher.
+import { EXTRA_READ_S } from './countdown';
 import type { ComponentType } from 'react';
 import { SixSeven } from './SixSeven';
 import { MaximeRunner } from './MaximeRunner';
@@ -90,7 +91,12 @@ export const MINIGAMES: MinigameDef[] = [
 export const minigameOf = (id?: string): MinigameDef => MINIGAMES.find((m) => m.id === id) ?? MINIGAMES[0];
 
 /** Temps réel d'une question (s) : 0 pour un mini-jeu de survie, quel que soit le réglage. */
-export const questionTime = (q: { type: string; time: number; minigame?: string }): number => (q.type === 'minigame' && minigameOf(q.minigame).endless ? 0 : q.time);
+/** Temps réel de la question : sans limite pour les jeux de survie ; + EXTRA_READ_S pour les autres mini-jeux (compte à rebours de 5 s). */
+export const questionTime = (q: { type: string; time: number; minigame?: string }): number => {
+  if (q.type !== 'minigame') return q.time;
+  if (minigameOf(q.minigame).endless) return 0;
+  return q.time > 0 ? q.time + EXTRA_READ_S : q.time;
+};
 
 /** Part des points de chacun : meilleur score = 1, les autres au prorata (0 si personne n'a marqué). */
 export function minigameFractions(scores: Record<string, number>): Record<string, number> {

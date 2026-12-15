@@ -1,5 +1,6 @@
 // Saisie des réponses sur le téléphone, un composant par type de question.
 import { minigameOf } from '../minigames';
+import { EXTRA_READ_S } from '../minigames/countdown';
 import { Sortable, useDragTo } from './Sortable';
 import { Rich } from './Rich';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -129,7 +130,7 @@ function MinigameInput({ q, endsAt, onSubmit }: Props) {
   const def = minigameOf(q.minigame);
   const sent = useRef(false);
   // survie : pas de fin ; sinon fin de la question (ou durée conseillée du jeu si la question n'a pas de limite)
-  const [end] = useState(() => (def.endless ? Infinity : endsAt && endsAt > Date.now() ? endsAt : Date.now() + (q.time > 0 ? q.time : def.time) * 1000));
+  const [end] = useState(() => (def.endless ? Infinity : endsAt && endsAt > Date.now() ? endsAt : Date.now() + (q.time > 0 ? q.time : def.time + EXTRA_READ_S) * 1000));
   const finish = useCallback((score: number) => { if (sent.current) return; sent.current = true; onSubmit(Math.max(0, Math.round(score))); }, [onSubmit]);
   return <def.Component endsAt={end} onFinish={finish} />;
 }

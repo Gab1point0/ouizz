@@ -8,7 +8,7 @@ import { drawBelos, drawGlass, drawJoystick, drawPotion, drawSpider, drawTarget,
 
 const W = 360;
 const H = 480;
-const COUNTDOWN = 3000;
+import { COUNTDOWN } from './countdown';
 const SAFETY = 700;
 const PR = 14; // rayon de Belos
 const SPEED = 0.15; // px/ms à fond
