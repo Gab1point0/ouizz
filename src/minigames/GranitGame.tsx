@@ -402,8 +402,22 @@ function drawWilson(c: C, swing: number, now: number) {
   // tête
   c.fillStyle = '#f2c29b'; c.beginPath(); c.arc(0, -58, 11, 0, Math.PI * 2); c.fill(); c.stroke();
   c.fillStyle = O; c.beginPath(); c.arc(3, -58, 1.5, 0, Math.PI * 2); c.arc(8, -58, 1.5, 0, Math.PI * 2); c.fill();
-  c.beginPath(); c.arc(6, -53.5, 3, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
   c.fillStyle = '#e8a07c'; c.beginPath(); c.arc(-6, -55, 2.4, 0, Math.PI * 2); c.fill(); // joue
+  // longue barbe (jusqu'au ventre) + moustache
+  c.fillStyle = '#8b5a33';
+  c.beginPath(); c.moveTo(-7, -56); c.quadraticCurveTo(-2, -50, 4, -51); c.quadraticCurveTo(10, -51, 11.5, -57);
+  c.quadraticCurveTo(14, -42, 7, -30); c.quadraticCurveTo(4, -24, 2, -27); c.quadraticCurveTo(-1, -23, -2, -29);
+  c.quadraticCurveTo(-9, -38, -7, -56); c.closePath(); c.fill(); c.stroke();
+  c.strokeStyle = 'rgba(43,29,20,.45)'; c.lineWidth = 0.9;
+  c.beginPath(); c.moveTo(2, -47); c.quadraticCurveTo(4, -38, 2, -31); c.moveTo(7, -47); c.quadraticCurveTo(9, -40, 6, -33); c.moveTo(-3, -48); c.quadraticCurveTo(-3, -40, -1, -33); c.stroke();
+  c.strokeStyle = O; c.lineWidth = 1.6;
+  c.fillStyle = '#7a4b2a'; c.beginPath(); c.ellipse(6, -53, 5, 2, 0, 0, Math.PI * 2); c.fill(); c.stroke(); // moustache
+  // lunettes rondes
+  c.lineWidth = 1.2; c.fillStyle = 'rgba(190,230,255,.35)';
+  c.beginPath(); c.arc(2.6, -58.5, 2.9, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.beginPath(); c.arc(9, -58.5, 2.9, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(-0.3, -59); c.lineTo(-9, -60); c.stroke(); // branche vers l'oreille
+  c.lineWidth = 1.6;
   // casquette rouge « WILSON »
   c.fillStyle = '#d62f2f';
   c.beginPath(); c.moveTo(-13, -62); c.quadraticCurveTo(-12, -77, 2, -77); c.quadraticCurveTo(15, -77, 15, -62); c.closePath(); c.fill(); c.stroke();
