@@ -1,4 +1,5 @@
 // Écran du téléphone d'un joueur.
+import { formatDate } from '../dates';
 import { QTitle } from '../minigames/Title';
 import { Rich } from '../components/Rich';
 import { useEffect, useRef, useState } from 'react';
@@ -296,6 +297,7 @@ function PlayerGame({ pin, me, local, onLeave, onAdopt, back }: { pin: string; m
         {top}
         <div className="phone-main col">
           {fb}
+          {q?.type === 'date' && st.reveal?.dateCorrect && <div className="card center" style={{ fontWeight: 800, fontSize: '1.2em' }}>📅 La bonne date : {formatDate(st.reveal.dateCorrect)}</div>}
           {st.reveal?.note && <div className="card small">💡 {st.reveal.note}</div>}
           {scored && meP && <div className="center" style={{ fontWeight: 800, fontSize: '1.2em' }}>{rankText(meP.rank, st.players)}</div>}
         </div>

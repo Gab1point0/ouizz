@@ -33,6 +33,7 @@ export function makeSampleQuiz(): Quiz {
       q('type', { title: 'Quel est le plus grand océan du monde ?', accepted: ['Pacifique', 'océan Pacifique'] }),
       q('order', { title: 'Du plus petit au plus grand :', items: [it('Fourmi'), it('Souris'), it('Chat'), it('Cheval'), it('Éléphant')] }),
       q('slider', { title: 'En quelle année a eu lieu le premier pas sur la Lune ?', slider: { min: 1950, max: 2000, step: 1, correct: 1969, margin: 1, unit: '' } }),
+      q('date', { title: 'Quel jour a eu lieu la prise de la Bastille ?', date: { correct: '1789-07-14', margin: 0, zeroAt: 3653 } }),
       q('pin', { title: 'Touche le cercle rouge !', media: { kind: 'image', src: PIN_IMAGE }, zone: { x: 0.525, y: 0.74, r: 0.075, ar: 0.625 } }),
       q('match', { title: 'Associe chaque pays à sa capitale', pairs: [{ id: uid(5), left: 'Italie', right: 'Rome' }, { id: uid(5), left: 'Espagne', right: 'Madrid' }, { id: uid(5), left: 'Portugal', right: 'Lisbonne' }, { id: uid(5), left: 'Grèce', right: 'Athènes' }] }),
       q('categorize', {

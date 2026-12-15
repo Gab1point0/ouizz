@@ -3,7 +3,7 @@
 
 export type QType =
   // notées
-  | 'choice' | 'truefalse' | 'type' | 'order' | 'slider' | 'pin' | 'match' | 'categorize' | 'blanks' | 'buzzer' | 'minigame'
+  | 'choice' | 'truefalse' | 'type' | 'order' | 'slider' | 'date' | 'pin' | 'match' | 'categorize' | 'blanks' | 'buzzer' | 'minigame'
   // avis (non notées)
   | 'poll' | 'wordcloud' | 'open' | 'scale' | 'ranking' | 'points100' | 'draw' | 'brainstorm'
   // contenu
@@ -32,6 +32,9 @@ export interface Zone { shape?: 'circle' | 'rect' | 'poly'; x: number; y: number
 
 /** Musique personnalisée d'une question : morceau de l'appli (src = id), lien YouTube ou fichier audio (data URL). volume 0..1, start en s. */
 export interface SlideMusic { kind: 'app' | 'youtube' | 'file'; src: string; name?: string; start?: number; volume?: number }
+
+/** Estimation date : bonne date « AAAA-MM-JJ », marge (jours) où l'on a tout, écart (jours) où l'on n'a plus rien. */
+export interface DateCfg { correct: string; margin: number; zeroAt: number }
 
 export interface SliderCfg { min: number; max: number; step: number; correct: number; margin: number; unit?: string }
 
@@ -69,6 +72,8 @@ export interface Question {
   items?: Item[];
   // slider
   slider?: SliderCfg;
+  // date
+  date?: DateCfg;
   // pin
   zone?: Zone;
   /** plusieurs zones correctes (prioritaire sur zone) */

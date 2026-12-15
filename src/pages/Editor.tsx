@@ -18,6 +18,7 @@ import { DECOS, LookProvider, qlookOf, resolveLook, tile, TileLabel, TRANSITIONS
 import type { DecoId, Media, QType, Question, QuestionLook, Quiz, SlideMusic, TransitionId, Zone } from '../types';
 import { ZoneShapes } from '../components/ZoneShapes';
 import { polyArea, simplify, zonesOf } from '../zones';
+import { DATE_MARGINS, DATE_ZERO_AT } from '../dates';
 import { parseBlanks, pickFile, uid, youtubeId } from '../util';
 
 export function EditorPage({ quizId }: { quizId: string }) {
@@ -463,6 +464,22 @@ function TypeEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
           ))}
           <label className="field" style={{ width: 110 }}>Unité<input className="input" value={s.unit ?? ''} placeholder="km, €…" onChange={(e) => set('unit', e.target.value)} /></label>
           <div className="small muted">Dans la marge : tous les points. Au-delà, les points diminuent avec l’écart (0 point à un quart de l’échelle).</div>
+        </div>
+      );
+    }
+    case 'date': {
+      const d = q.date ?? { correct: '', margin: 0, zeroAt: 366 };
+      const set = (patch: Partial<typeof d>) => setQ((x) => ({ ...x, date: { ...d, ...patch } }));
+      return (
+        <div className="card row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <label className="field" style={{ width: 190 }}>Bonne date<input className="input" type="date" min="0001-01-01" max="9999-12-31" value={d.correct} onChange={(e) => set({ correct: e.target.value })} /></label>
+          <label className="field" style={{ width: 170 }}>Tous les points si
+            <select className="select" value={d.margin} onChange={(e) => set({ margin: Number(e.target.value) })}>{DATE_MARGINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          </label>
+          <label className="field" style={{ width: 190 }}>0 point à partir de
+            <select className="select" value={d.zeroAt} onChange={(e) => set({ zeroAt: Number(e.target.value) })}>{DATE_ZERO_AT.map(([v, l]) => <option key={v} value={v}>{l} d’écart</option>)}</select>
+          </label>
+          <div className="small muted">Les joueurs choisissent une date sur le calendrier de leur téléphone (avec des boutons ± 1, 10, 100 ans). Plus ils sont proches, plus ils gagnent de points.</div>
         </div>
       );
     }

@@ -641,6 +641,7 @@ export class HostGame {
       case 'type': r.accepted = q.accepted; break;
       case 'order': r.order = (q.items ?? []).map((x) => x.id); break;
       case 'slider': r.sliderCorrect = q.slider?.correct; break;
+      case 'date': r.dateCorrect = q.date?.correct; break;
       case 'pin': r.zones = zonesOf(q); break;
       case 'match': {
         const inv: Record<string, string> = {};

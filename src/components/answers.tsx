@@ -7,6 +7,7 @@ import type { PubQuestion } from '../net/protocol';
 import type { AnswerPayload } from '../types';
 import { tile, TileLabel } from '../style';
 import { answerColor } from './common';
+import { addYears, formatDate, parseDate, todayIso } from '../dates';
 
 interface Props {
   q: PubQuestion;
@@ -29,6 +30,7 @@ export function AnswerInput(p: Props) {
     case 'order':
     case 'ranking': return <OrderInput {...p} />;
     case 'slider': return <SliderInput {...p} />;
+    case 'date': return <DateInput {...p} />;
     case 'pin': return <PinInput {...p} />;
     case 'match': return <MatchInput {...p} />;
     case 'categorize': return <CategorizeInput {...p} />;
@@ -158,6 +160,25 @@ function SliderInput({ q, onSubmit }: Props) {
         ))}
       </div>
       <Submit onClick={() => onSubmit(v)} />
+    </div>
+  );
+}
+
+/** Estimation date : calendrier du téléphone + boutons pour sauter des années (pratique pour les dates anciennes). */
+function DateInput({ onSubmit }: Props) {
+  const [v, setV] = useState(todayIso);
+  const ok = !!parseDate(v);
+  return (
+    <div className="col" style={{ gap: 16 }}>
+      <div className="center" style={{ fontSize: '2.2em', fontWeight: 900, minHeight: '1.3em' }}>{ok ? formatDate(v) : '…'}</div>
+      <input className="input" type="date" min="0001-01-01" max="9999-12-31" value={v} onChange={(e) => setV(e.target.value)}
+        style={{ fontSize: '1.4em', padding: '12px 14px', textAlign: 'center' }} aria-label="Choisis une date" />
+      <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>
+        {[-100, -10, -1, 1, 10, 100].map((k) => (
+          <button key={k} className="btn btn-sm" onClick={() => setV((x) => addYears(parseDate(x) ? x : todayIso(), k))}>{k > 0 ? '+' : '−'}{Math.abs(k)} an{Math.abs(k) > 1 ? 's' : ''}</button>
+        ))}
+      </div>
+      <Submit disabled={!ok} onClick={() => onSubmit(v)} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addYears, daysBetween, formatDate, formatGap } from './dates';
 import { parseQuizText } from './importText';
 import { computePoints, grade } from './scoring';
 import type { Question } from './types';
@@ -43,6 +44,26 @@ describe('grade', () => {
     expect(grade(q, 52)).toBe(1);
     expect(grade(q, 50 + 2 + 12.5)).toBe(0.5);
     expect(grade(q, 0)).toBe(0);
+  });
+  it('estimation date', () => {
+    const q = base({ type: 'date', date: { correct: '1789-07-14', margin: 3, zeroAt: 366 } });
+    expect(grade(q, '1789-07-14')).toBe(1);
+    expect(grade(q, '1789-07-11')).toBe(1); // dans la marge
+    expect(grade(q, '1790-07-14')).toBe(0); // 365 jours : presque rien
+    expect(grade(q, '1789-07-14x')).toBe(0);
+    expect(grade(q, '1700-01-01')).toBe(0);
+    const g = grade(q, '1789-12-31') ?? 0; // 170 jours
+    expect(g).toBeGreaterThan(0.5); expect(g).toBeLessThan(0.6);
+  });
+  it('dates : écart en jours, années bissextiles et anciennes', () => {
+    expect(daysBetween('2000-02-28', '2000-03-01')).toBe(2);
+    expect(daysBetween('1900-02-28', '1900-03-01')).toBe(1);
+    expect(daysBetween('0001-01-01', '0002-01-01')).toBe(365);
+    expect(daysBetween('1970-01-01', '1970-01-01')).toBe(0);
+    expect(daysBetween('2023-02-30', '2023-03-01')).toBeNull();
+    expect(formatDate('1789-07-01')).toBe('1er juillet 1789');
+    expect(addYears('2024-02-29', 1)).toBe('2025-02-28');
+    expect(formatGap(0)).toBe('pile !');
   });
   it('point sur image (zone circulaire même si image non carrée)', () => {
     const q = base({ type: 'pin', zone: { x: 0.5, y: 0.5, r: 0.1, ar: 0.5 } });

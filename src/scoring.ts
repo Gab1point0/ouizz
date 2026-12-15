@@ -1,6 +1,7 @@
 import type { AnswerPayload, Question } from './types';
 import { normalize, parseBlanks, textMatches } from './util';
 import { inAnyZone, zonesOf } from './zones';
+import { daysBetween } from './dates';
 
 /**
  * Note d'une réponse entre 0 et 1 (fraction de la réussite), ou null pour une question non notée.
@@ -46,6 +47,15 @@ export function grade(q: Question, a: AnswerPayload | undefined): number | null 
       if (d <= s.margin + 1e-9) return 1;
       const range = s.max - s.min || 1;
       const f = 1 - (d - s.margin) / (0.25 * range);
+      return Math.max(0, Math.round(f * 100) / 100);
+    }
+    case 'date': {
+      // dans la marge : tout ; puis les points baissent avec l'écart, jusqu'à 0 à « zeroAt » jours
+      const c = q.date;
+      const d = c ? daysBetween(a, c.correct) : null;
+      if (!c || d === null) return 0;
+      if (d <= c.margin) return 1;
+      const f = 1 - (d - c.margin) / Math.max(1, c.zeroAt - c.margin);
       return Math.max(0, Math.round(f * 100) / 100);
     }
     case 'pin': {

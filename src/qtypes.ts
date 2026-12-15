@@ -1,6 +1,7 @@
 import { zoneOk, zonesOf } from './zones';
 import type { QType, Question } from './types';
 import { uid } from './util';
+import { parseDate } from './dates';
 
 export interface QTypeInfo {
   type: QType;
@@ -43,6 +44,11 @@ export const QTYPES: QTypeInfo[] = [
     type: 'slider', label: 'Estimation (curseur)', icon: '🎚️', group: 'quiz', scored: true, time: 25,
     help: 'Trouver un nombre. Plus on est proche, plus on gagne de points.',
     make: () => ({ slider: { min: 0, max: 100, step: 1, correct: 50, margin: 0, unit: '' } }),
+  },
+  {
+    type: 'date', label: 'Estimation date', icon: '📅', group: 'quiz', scored: true, time: 30,
+    help: 'Trouver une date sur un calendrier. Plus on est proche, plus on gagne de points.',
+    make: () => ({ date: { correct: '', margin: 0, zeroAt: 366 } }),
   },
   {
     type: 'pin', label: 'Point sur l’image', icon: '📍', group: 'quiz', scored: true, time: 30, phoneNeedsMedia: true,
@@ -174,6 +180,12 @@ export function questionProblems(q: Question): string[] {
       const s = q.slider!;
       if (!(s.max > s.min)) p.push('Le maximum doit être plus grand que le minimum.');
       if (s.correct < s.min || s.correct > s.max) p.push('La bonne réponse doit être entre le min et le max.');
+      break;
+    }
+    case 'date': {
+      const d = q.date;
+      if (!d || !parseDate(d.correct)) p.push('Indique la bonne date.');
+      else if (!(d.zeroAt > d.margin)) p.push('L’écart « 0 point » doit être plus grand que la marge.');
       break;
     }
     case 'pin':

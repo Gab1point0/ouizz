@@ -12,6 +12,7 @@ import { labelFor, tile, TileLabel, useLook } from '../style';
 import { answerColor } from './common';
 import { ZoneShapes } from './ZoneShapes';
 import { zonesOf } from '../zones';
+import { daysBetween, formatDate, formatGap } from '../dates';
 import { AudioOnlyVisual, MediaView, type PlayerControl, type PlayState } from './MediaPlayer';
 
 interface Props { game: HostGame; q: Question; pq: PubQuestion; reveal: boolean }
@@ -23,6 +24,7 @@ export function Results(p: Props) {
     case 'type': case 'wordcloud': return <Cloud {...p} />;
     case 'open': return <Wall {...p} />;
     case 'slider': return <SliderDots {...p} />;
+    case 'date': return <DateResults {...p} />;
     case 'pin': return <PinDots {...p} />;
     case 'order': case 'match': case 'categorize': case 'blanks': return <Solution {...p} />;
     case 'scale': return <ScaleResults {...p} />;
@@ -158,6 +160,33 @@ function SliderDots({ game, q, reveal }: Props) {
         <div style={{ position: 'absolute', top: 80, right: 0 }} className="muted">{s.max}</div>
       </div>
       {avg !== null && <div className="center muted">Moyenne des réponses : {Math.round(avg * 100) / 100}</div>}
+    </div>
+  );
+}
+
+/** Estimation date : la bonne date, puis chaque joueur trié du plus proche au plus loin. */
+function DateResults({ game, q, reveal }: Props) {
+  const c = q.date;
+  const list = answers(game, q)
+    .map(([pid, r]) => ({ pid, a: String(r.a), gap: daysBetween(r.a, c?.correct) ?? Infinity, g: r.g }))
+    .sort((x, y) => x.gap - y.gap);
+  if (!reveal) return <div className="center muted" style={{ fontSize: '1.4em' }}>📅 {list.length} date{list.length > 1 ? 's' : ''} proposée{list.length > 1 ? 's' : ''}…</div>;
+  return (
+    <div className="col" style={{ width: 'min(900px, 100%)', gap: 18, alignItems: 'center' }}>
+      <div className="card center anim-pop" style={{ fontSize: '2.4em', fontWeight: 900, background: '#20b486', color: '#fff' }}>📅 {formatDate(c?.correct)}</div>
+      <div className="lb" style={{ width: '100%' }}>
+        {list.map((x, i) => (
+          <div key={x.pid} className="lb-row anim-slide" style={{ animationDelay: `${i * 0.06}s` }}>
+            <span className="rank">{i + 1}</span>
+            <span style={{ fontSize: '1.3em' }}>{game.s.players[x.pid]?.avatar}</span>
+            <span className="grow">{nameOf(game, x.pid)}</span>
+            <span>{formatDate(x.a)}</span>
+            <span className="muted small" style={{ minWidth: 90, textAlign: 'right' }}>{Number.isFinite(x.gap) ? formatGap(x.gap) : ''}</span>
+            {x.g > 0 && <span className="gain">+{x.g}</span>}
+          </div>
+        ))}
+        {!list.length && <div className="muted center">Aucune réponse</div>}
+      </div>
     </div>
   );
 }

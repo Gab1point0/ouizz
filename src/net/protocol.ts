@@ -40,6 +40,8 @@ export interface PubReveal {
   accepted?: string[];
   order?: string[];
   sliderCorrect?: number;
+  /** estimation date : la bonne date « AAAA-MM-JJ » */
+  dateCorrect?: string;
   zone?: Zone;
   zones?: Zone[];
   /** match : id gauche -> id droite */

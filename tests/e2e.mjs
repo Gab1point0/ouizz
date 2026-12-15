@@ -190,6 +190,17 @@ async function answer(p, type, i) {
       break;
     }
     case 'slider': await clickSubmit(); break;
+    case 'date': {
+      // remonter dans le temps avec les boutons d'années, un peu différemment pour chaque joueur
+      await p.waitForSelector('input[type=date]', { timeout: 10000 });
+      await p.evaluate((n) => {
+        const by = (t) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === t);
+        for (let k = 0; k < 2; k++) by('−100 ans').click();
+        for (let k = 0; k < n; k++) by('−10 ans').click();
+      }, 2 + i);
+      await clickSubmit();
+      break;
+    }
     case 'pin': {
       await p.waitForSelector('.pin-img img', { timeout: 10000 });
       const box = await (await p.$('.pin-img img')).boundingBox();
