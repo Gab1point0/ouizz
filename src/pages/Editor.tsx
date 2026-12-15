@@ -593,7 +593,7 @@ function TypeEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
     case 'slide':
       return <textarea className="textarea" style={{ minHeight: 160, fontSize: '1.1em' }} placeholder="Texte de la diapositive (facultatif)" value={q.body ?? ''} onChange={(e) => setQ((x) => ({ ...x, body: e.target.value }))} />;
     case 'open': return <div className="card small muted">Les joueurs écrivent une réponse libre (280 caractères). Elles s’affichent en mur de post-it ; tu peux masquer celles qui ne conviennent pas.</div>;
-    case 'draw': return <div className="card small muted">Chaque joueur dessine sur son téléphone. Les dessins s’affichent en galerie sur le grand écran.</div>;
+    case 'draw': return <div className="card small muted">Chaque joueur dessine sur son téléphone. Les dessins s’affichent en galerie sur le grand écran, puis tu choisis le top 3 : 🥇 500, 🥈 300, 🥉 150 points (le double avec « Points doublés », rien avec « Sans points »).</div>;
   }
 }
 
@@ -681,7 +681,7 @@ function SidePanel({ q, setQ, onAll, onMusic, prevMusic, hasNext }: { q: Questio
       <div className="small muted" style={{ fontWeight: 700 }}>Type de question</div>
       <select className="select" value={q.type} onChange={(e) => setQ((x) => changeType(x, e.target.value as QType))}>
         {(['quiz', 'jeux', 'avis', 'contenu'] as const).map((g) => (
-          <optgroup key={g} label={g === 'quiz' ? 'Questions notées' : g === 'jeux' ? 'Mini-jeux' : g === 'avis' ? 'Avis (sans points)' : 'Contenu'}>
+          <optgroup key={g} label={g === 'quiz' ? 'Questions notées' : g === 'jeux' ? 'Mini-jeux' : g === 'avis' ? 'Avis et dessin' : 'Contenu'}>
             {QTYPES.filter((t) => t.group === g).map((t) => <option key={t.type} value={t.type}>{t.icon} {t.label}</option>)}
           </optgroup>
         ))}
@@ -696,9 +696,9 @@ function SidePanel({ q, setQ, onAll, onMusic, prevMusic, hasNext }: { q: Questio
       {info.scored && (
         <label className="field">Points
           <select className="select" value={q.points} onChange={(e) => setQ((x) => ({ ...x, points: Number(e.target.value) as 0 | 1 | 2 }))}>
-            <option value={1}>Normaux (1000 max)</option>
-            <option value={2}>Doublés (2000 max)</option>
-            <option value={0}>Sans points (pour le plaisir)</option>
+            <option value={1}>{q.type === 'draw' ? 'Normaux (top 3 : 500 / 300 / 150)' : 'Normaux (1000 max)'}</option>
+            <option value={2}>{q.type === 'draw' ? 'Doublés (top 3 : 1000 / 600 / 300)' : 'Doublés (2000 max)'}</option>
+            <option value={0}>{q.type === 'draw' ? 'Sans points (galerie seulement)' : 'Sans points (pour le plaisir)'}</option>
           </select>
         </label>
       )}

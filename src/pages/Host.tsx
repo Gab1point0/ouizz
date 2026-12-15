@@ -175,7 +175,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
           questions: s.order.map((qid) => {
             const qq = game.qs[qid];
             const recs = Object.values(s.answers[qid] ?? {});
-            return { title: qq.title, type: qq.type, scored: isScored(qq), answers: recs.length, successRate: isScored(qq) && recs.length ? recs.filter((r) => (r.f ?? 0) >= 0.999).length / recs.length : null };
+            return { title: qq.title, type: qq.type, scored: isScored(qq), answers: recs.length, successRate: isScored(qq) && qq.type !== 'draw' && recs.length ? recs.filter((r) => (r.f ?? 0) >= 0.999).length / recs.length : null };
           }),
           table: table.map((r) => ({ name: r.name, perQ: r.perQ })),
         });

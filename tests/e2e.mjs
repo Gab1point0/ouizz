@@ -105,6 +105,15 @@ try {
         await wf(host, () => document.querySelector('.app')?.dataset.phase === 'reveal', { timeout: 10000 });
       }
       await sleep(900);
+      if (type === 'draw') {
+        // l'animateur choisit le top : 🥇 pour le 1er dessin, 🥈 pour le 2e (3 boutons médaille par dessin)
+        await host.bringToFront();
+        const medals = await host.$$('.wall .postit button[title]');
+        if (medals.length < 6) throw new Error(`boutons médaille absents (${medals.length})`);
+        await medals[0].click(); await sleep(250); await medals[4].click(); await sleep(800);
+        const ok = await players[0].evaluate(() => document.body.innerText);
+        console.log('Dessin : téléphone du joueur 1 →', ok.match(/Ton dessin est[^\n]*|Merci pour ton dessin[^\n]*/)?.[0]);
+      }
       await shot_(host, { path: `${OUT}/${String(step).padStart(2, '0')}-ecran-${type}-resultats.png` });
       await shot_(players[0], { path: `${OUT}/${String(step).padStart(2, '0')}-joueur-${type}-resultat.png` });
       shot.add(tag);

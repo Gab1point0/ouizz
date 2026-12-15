@@ -103,8 +103,8 @@ export const QTYPES: QTypeInfo[] = [
     make: () => ({ items: [it(''), it(''), it('')] }),
   },
   {
-    type: 'draw', label: 'Dessin', icon: '🎨', group: 'avis', scored: false, time: 60,
-    help: 'Chacun dessine sur son téléphone ; galerie sur l’écran.',
+    type: 'draw', label: 'Dessin', icon: '🎨', group: 'avis', scored: true, time: 60,
+    help: 'Chacun dessine sur son téléphone ; galerie sur l’écran, et tu choisis le top 3 qui gagne un bonus.',
     make: () => ({}),
   },
   {

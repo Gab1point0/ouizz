@@ -26,6 +26,9 @@ export interface HostPlayer {
   lastGain: number;
 }
 
+/** Bonus du top 3 des dessins (× multiplicateur de points de la question). */
+export const DRAW_PRIZES = [500, 300, 150];
+
 export interface AnswerRec { a: AnswerPayload; at: number; f: number | null; g: number; bonus?: number }
 
 interface Shuf {
@@ -57,6 +60,8 @@ export interface HostSnapshot {
   sub?: 'ideas' | 'vote';
   ideas: Record<string, Idea[]>;
   hidden: Record<string, true>;
+  /** dessin : top 3 choisi par l'animateur, par question (pid ou null pour chaque place) */
+  drawTop?: Record<string, (string | null)[]>;
   v: number;
   startedAt: number;
   savedAt: number;
@@ -167,7 +172,7 @@ export class HostGame {
   }
   /** Le joueur qui a donné la bonne réponse (tous les points) le plus vite, après la révélation. Pas pour les mini-jeux. */
   fastestCorrect(q = this.question): { player: HostPlayer; at: number } | null {
-    if (!q || !isScored(q) || q.type === 'minigame') return null;
+    if (!q || !isScored(q) || q.type === 'minigame' || q.type === 'draw') return null;
     let best: { player: HostPlayer; at: number } | null = null;
     for (const [pid, rec] of Object.entries(this.answersFor(q.id))) {
       const p = this.s.players[pid];
@@ -426,7 +431,7 @@ export class HostGame {
     const mg = q.type === 'minigame' ? minigameFractions(Object.fromEntries(Object.entries(ans).map(([pid, r]) => [pid, Number(r.a) || 0]))) : null;
     for (const p of this.activePlayers) {
       const rec = ans[p.pid];
-      if (!scored) continue;
+      if (!scored || q.type === 'draw') continue; // dessin : les points viennent du top 3 choisi ensuite
       if (!rec) {
         if (q.type !== 'buzzer') p.streak = 0;
         continue;
@@ -444,6 +449,7 @@ export class HostGame {
       p.lastGain = r.points;
     }
     if (!scored) for (const rec of Object.values(ans)) rec.f = grade(q, this.toCanonical(q, rec.a));
+    if (q.type === 'draw') this.applyDrawPrizes(q);
     this.s.phase = 'reveal';
     this.s.endsAt = 0;
     this.onEvent('reveal');
@@ -514,6 +520,30 @@ export class HostGame {
       b.locked.push(pid);
       b.queue.shift();
       this.changed();
+    }
+  }
+  /** Dessin : place un dessin à la place `rank` (0, 1, 2) du top 3 ; recliquer la même place l'enlève. */
+  setDrawRank(pid: string, rank: number) {
+    const q = this.question;
+    if (!q || q.type !== 'draw' || this.s.phase !== 'reveal' || !isScored(q) || rank < 0 || rank > 2) return;
+    const top = ((this.s.drawTop ??= {})[q.id] ??= [null, null, null]);
+    if (top[rank] === pid) top[rank] = null;
+    else { for (let i = 0; i < 3; i++) if (top[i] === pid) top[i] = null; top[rank] = pid; }
+    this.applyDrawPrizes(q);
+    this.changed();
+  }
+  /** Recalcule les points du dessin à partir du top 3 (bonus × multiplicateur de la question). */
+  private applyDrawPrizes(q: Question) {
+    const top = this.s.drawTop?.[q.id] ?? [];
+    const mult = isScored(q) ? q.points : 0;
+    for (const [pid, rec] of Object.entries(this.answersFor(q.id))) {
+      const p = this.s.players[pid];
+      if (!p) continue;
+      const rank = top.indexOf(pid);
+      const g = rank >= 0 ? DRAW_PRIZES[rank] * mult : 0;
+      p.score += g - (rec.g ?? 0);
+      rec.g = g;
+      p.lastGain = g;
     }
   }
   toggleHidden(key: string) {
@@ -621,6 +651,7 @@ export class HostGame {
       case 'categorize': r.catOf = Object.fromEntries((q.catItems ?? []).map((x) => [x.id, x.cat])); break;
       case 'blanks': r.blanks = parseBlanks(q.blankText ?? '').blanks.map((b) => b[0]); break;
       case 'buzzer': r.buzzAnswer = q.buzzAnswer; break;
+      case 'draw': r.drawTop = (this.s.drawTop?.[q.id] ?? []).slice(); break;
     }
     return r;
   }

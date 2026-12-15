@@ -276,6 +276,11 @@ function PlayerGame({ pin, me, local, onLeave, onAdopt, back }: { pin: string; m
         fb = st.buzz?.winner === me.pid
           ? <Feedback color="#20b486" title="Bonne réponse !" sub={`+${res?.g ?? 0} points`} emoji="🎉" />
           : <Feedback color="var(--card)" dark title={winner ? `${winner.avatar} ${winner.name} a trouvé !` : 'Personne n’a trouvé'} sub={st.reveal?.buzzAnswer ? `Réponse : ${st.reveal.buzzAnswer}` : ''} emoji="🔔" />;
+      } else if (q?.type === 'draw') {
+        const rank = scored ? (st.reveal?.drawTop ?? []).indexOf(me.pid) : -1;
+        fb = rank >= 0
+          ? <>{look.style.phoneCelebrate !== false && <Confetti count={50} />}<Feedback color="#20b486" title={`Ton dessin est ${rank === 0 ? '1er' : `${rank + 1}e`} !`} sub={`+${res?.g ?? 0} points`} emoji={['🥇', '🥈', '🥉'][rank]} /></>
+          : <Feedback color="var(--card)" dark title={res?.a ? 'Merci pour ton dessin !' : 'Regarde les dessins'} sub={scored && res?.a ? 'L’animateur choisit le top 3…' : ''} emoji="🎨" />;
       } else if (!scored) {
         fb = <Feedback color="var(--card)" dark title={res?.a ? 'Merci pour ta réponse !' : 'Regarde les résultats'} emoji={res?.a ? '🙌' : '👀'} />;
       } else if (!res?.a) {

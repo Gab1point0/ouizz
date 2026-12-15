@@ -48,6 +48,8 @@ export interface PubReveal {
   blanks?: string[];
   note?: string;
   buzzAnswer?: string;
+  /** dessin : top 3 choisi par l'animateur (pid ou null par place) */
+  drawTop?: (string | null)[];
 }
 
 export interface PubPlayer {

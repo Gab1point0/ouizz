@@ -3,7 +3,8 @@ import { ShrinkTitle } from '../minigames/Title';
 import { minigameOf } from '../minigames';
 import { Rich } from './Rich';
 import { useMemo } from 'react';
-import type { HostGame } from '../game/host';
+import { DRAW_PRIZES, type HostGame } from '../game/host';
+import { isScored } from '../qtypes';
 import type { PubQuestion } from '../net/protocol';
 import type { Question } from '../types';
 import { normalize, parseBlanks } from '../util';
@@ -267,20 +268,47 @@ function PointsResults({ game, q }: Props) {
   );
 }
 
-function Gallery({ game, q }: Props) {
+const MEDALS = ['🥇', '🥈', '🥉'];
+const MEDAL_COLORS = ['#f5c400', '#b8c2cc', '#d08a4a'];
+
+/** Galerie des dessins. À la révélation (question avec points), l'animateur choisit le top 3 : bonus de points. */
+function Gallery({ game, q, reveal }: Props) {
+  const pick = reveal && isScored(q) && game.s.phase === 'reveal';
+  const top = game.s.drawTop?.[q.id] ?? [];
+  const list = answers(game, q);
   return (
-    <div className="wall">
-      {answers(game, q).map(([pid, r], i) => {
-        const key = `${q.id}:${pid}`;
-        const hidden = game.s.hidden[key];
-        return (
-          <div key={pid} className="postit anim-pop" style={{ animationDelay: `${i * 0.06}s`, padding: 8 }}>
-            {hidden ? <div style={{ width: 200, height: 200, display: 'grid', placeItems: 'center' }} className="muted">(masqué)</div> : <img src={String(r.a)} alt="" style={{ width: 200, height: 200, borderRadius: 8, display: 'block' }} />}
-            <div className="row small muted" style={{ marginTop: 4 }}><span>{nameOf(game, pid)}</span><span className="spacer" /><button className="btn btn-sm btn-ghost" onClick={() => game.toggleHidden(key)}>{hidden ? 'Afficher' : 'Masquer'}</button></div>
-          </div>
-        );
-      })}
-      {!answers(game, q).length && <div className="muted">Aucun dessin</div>}
+    <div className="col" style={{ alignItems: 'center', gap: 10 }}>
+      {pick && list.length > 0 && (
+        <div className="chip" style={{ fontSize: '1em' }}>
+          Choisis le top 3 : {MEDALS.map((m, i) => `${m} +${DRAW_PRIZES[i] * q.points}`).join('  ')} points
+        </div>
+      )}
+      <div className="wall">
+        {list.map(([pid, r], i) => {
+          const key = `${q.id}:${pid}`;
+          const hidden = game.s.hidden[key];
+          const rank = top.indexOf(pid);
+          return (
+            <div key={pid} className="postit anim-pop" style={{ animationDelay: `${i * 0.06}s`, padding: 8, position: 'relative', outline: rank >= 0 ? `5px solid ${MEDAL_COLORS[rank]}` : undefined }}>
+              {rank >= 0 && <div className="anim-pop" style={{ position: 'absolute', top: -18, right: -14, fontSize: '2.6em', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.4))' }}>{MEDALS[rank]}</div>}
+              {hidden ? <div style={{ width: 200, height: 200, display: 'grid', placeItems: 'center' }} className="muted">(masqué)</div> : <img src={String(r.a)} alt="" style={{ width: 200, height: 200, borderRadius: 8, display: 'block' }} />}
+              <div className="row small muted" style={{ marginTop: 4 }}>
+                <span>{nameOf(game, pid)}</span>{rank >= 0 && <b style={{ color: 'var(--fg)' }}>&nbsp;+{r.g}</b>}<span className="spacer" />
+                <button className="btn btn-sm btn-ghost" onClick={() => game.toggleHidden(key)}>{hidden ? 'Afficher' : 'Masquer'}</button>
+              </div>
+              {pick && (
+                <div className="row" style={{ justifyContent: 'center', gap: 4, marginTop: 4 }}>
+                  {MEDALS.map((m, k) => (
+                    <button key={m} className="btn btn-sm" title={rank === k ? 'Retirer' : `${k + 1}e place`} onClick={() => game.setDrawRank(pid, k)}
+                      style={{ fontSize: '1.2em', padding: '2px 10px', opacity: rank === k ? 1 : 0.45, background: rank === k ? MEDAL_COLORS[k] : undefined }}>{m}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {!list.length && <div className="muted">Aucun dessin</div>}
+      </div>
     </div>
   );
 }
