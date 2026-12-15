@@ -479,3 +479,8 @@ table.results th, table.results td { padding: 6px 8px; border-bottom: 1px solid 
 .reveal-split-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .reveal-image { flex: 0 1 auto; max-width: 45%; max-height: 62vh; object-fit: contain; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 @media (max-width: 900px) { .reveal-split { flex-direction: column; } .reveal-image { max-width: 100%; max-height: 40vh; } }
+
+/* Creuse un granit */
+.granit-lives { display: flex; gap: 2px; font-size: 1.1em; }
+.granit-lives .lost { filter: grayscale(1); opacity: .3; }
+.granit-pct { font-size: 1.2em; white-space: nowrap; }

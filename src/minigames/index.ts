@@ -12,6 +12,7 @@ import { BelosSpiders } from './BelosSpiders';
 import { AnikiJunior } from './AnikiJunior';
 import { RocketBuilder } from './RocketBuilder';
 import { RollGame } from './RollGame';
+import { GranitGame } from './GranitGame';
 
 export interface MinigameProps {
   /** heure (Date.now) de fin de la question : le jeu s'arrête juste avant et envoie le score */
@@ -85,6 +86,11 @@ export const MINIGAMES: MinigameDef[] = [
     id: 'roulade', name: 'La roulade de Rondoudou', icon: '🎈', unit: 'm', time: 70, Component: RollGame,
     pitch: 'Façon Tiny Wings : Rondoudou plane déjà, la première pression lance la minute. Garde le doigt appuyé dans les descentes pour prendre de la vitesse, lâche pour t’envoler des sommets. Le plus loin gagne.',
     howTo: 'Appuyez pour plonger et lancer la minute, lâchez pour vous envoler : le plus loin possible !',
+  },
+  {
+    id: 'granit', name: 'Creuse un granit', icon: '💎', unit: 'pts', time: 90, Component: GranitGame,
+    pitch: 'Une roche de granit en 3D : fais-la tourner au doigt et tape dessus pour la casser couche par couche jusqu’au cœur, un diamant bleu clair. Taper sur le diamant = −1 vie (3 vies). Le premier à dégager entièrement son diamant gagne.',
+    howTo: 'Tapez la roche pour la creuser, glissez pour la tourner. Ne touchez pas le diamant bleu (3 vies) ! Le premier à tout dégager gagne.',
   },
 ];
 

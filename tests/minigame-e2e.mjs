@@ -1,9 +1,11 @@
 // Test : une partie avec les 3 mini-jeux, 2 joueurs (mode test local). Captures dans .tmp/shots/mg-*.png
-// Usage : node tests/minigame-e2e.mjs [url]
+// Usage : node tests/minigame-e2e.mjs [url] [ids séparés par des virgules, ex. granit]
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 
 const BASE = (process.argv[2] || 'http://localhost:5200/').replace(/#.*$/, '');
+const ALL = { '67': [12, '67 Challenge'], maxime: [14, 'Maxime pendant l’ellipse'], dating: [14, 'Clint’s Dating Sim'], flap: [14, 'Flap Emile'], calcul: [30, 'Calcul mental'], belos: [14, 'Belos vs Spiders'], granit: [90, 'Creuse un granit'] };
+const IDS = process.argv[3] ? process.argv[3].split(',') : Object.keys(ALL);
 const OUT = '.tmp/shots';
 fs.mkdirSync(OUT, { recursive: true });
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -21,13 +23,12 @@ try {
   host.on('pageerror', (e) => errors.push('host: ' + e.message));
   await host.setViewport({ width: 1366, height: 768 });
   await host.goto(`${BASE}#/host`, { waitUntil: 'networkidle0' });
-  await host.evaluate(async () => {
+  await host.evaluate(async (list) => {
     const { saveQuiz } = await import('/src/storage.ts');
     const now = Date.now();
-    const q = (id, minigame, time, title) => ({ id, type: 'minigame', minigame, time, title, points: 1 });
     await saveQuiz({ id: 'mgtest', title: 'Test mini-jeux', theme: 'craie', createdAt: now, updatedAt: now,
-      questions: [q('m1', '67', 12, '67 Challenge'), q('m2', 'maxime', 14, 'Maxime pendant l’ellipse'), q('m3', 'dating', 14, 'Clint’s Dating Sim'), q('m4', 'flap', 14, 'Flap Emile'), q('m5', 'calcul', 30, 'Calcul mental'), q('m6', 'belos', 14, 'Belos vs Spiders')] });
-  });
+      questions: list.map(([id, time, title], i) => ({ id: `m${i + 1}`, type: 'minigame', minigame: id, time, title, points: 1 })) });
+  }, IDS.map((id) => [id, ...ALL[id]]));
   await host.goto(`${BASE}#/run/mgtest`, { waitUntil: 'networkidle0' });
   await wf(host, () => document.body.innerText.includes('Options de la partie'));
   await host.evaluate(() => [...document.querySelectorAll('label')].find((l) => l.textContent.includes('Mode test'))?.querySelector('input')?.click());
@@ -51,14 +52,14 @@ try {
   await host.bringToFront();
   await click(host, 'Commencer');
 
-  for (const [i, id] of ['67', 'maxime', 'dating', 'flap', 'calcul', 'belos'].entries()) {
+  for (const [i, id] of IDS.entries()) {
     await host.bringToFront();
     await wf(host, () => ['ready', 'question'].includes(document.querySelector('.app')?.dataset.phase));
     if (await host.evaluate(() => document.querySelector('.app')?.dataset.phase === 'ready')) await host.evaluate(() => document.querySelector('.stage-bottom .btn-primary')?.click());
     await wf(host, () => document.querySelector('.app')?.dataset.phase === 'question');
     const [fast, slow] = players;
     await fast.bringToFront();
-    await wf(fast, (id) => !!document.querySelector(id === '67' ? '.mg-hand' : (id === 'maxime' || id === 'flap' || id === 'belos') ? '.mg-runner canvas' : id === 'calcul' ? '.mc-pad' : '.ds-field'), 10000, id);
+    await wf(fast, (id) => !!document.querySelector(id === '67' ? '.mg-hand' : (id === 'maxime' || id === 'flap' || id === 'belos') ? '.mg-runner canvas' : id === 'calcul' ? '.mc-pad' : id === 'granit' ? '.mg-granit canvas' : '.ds-field'), 10000, id);
     await sleep(5200); // compte à rebours (5 s)
     if (id === '67') {
       // le joueur rapide tape 40 fois en alternant, le lent 10 fois
@@ -79,6 +80,45 @@ try {
       for (let k = 0; k < 60; k++) { await fast.mouse.move(cx + Math.cos(k / 4) * R, cy + Math.sin(k / 4) * R); await new Promise((r) => setTimeout(r, 70)); }
       await fast.screenshot({ path: `${OUT}/mg-belos-telephone.png` });
       await fast.mouse.up();
+    } else if (id === 'granit') {
+      // le lent creuse au centre puis tape 3 fois sur le diamant (3 vies perdues) ; le rapide casse toute la roche en vrais clics
+      const tapCenter = async (p, n) => { const b = await (await p.$('.mg-granit canvas')).boundingBox(); for (let k = 0; k < n; k++) { await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(120); } };
+      await fast.screenshot({ path: `${OUT}/mg-granit-debut.png` });
+      await slow.bringToFront();
+      await tapCenter(slow, 3);
+      const before = await slow.evaluate(() => window.__granit.st.lives);
+      await tapCenter(slow, 3);
+      const after = await slow.evaluate(() => ({ lives: window.__granit.st.lives, over: window.__granit.st.over, removed: window.__granit.st.removed }));
+      check(before === 3 && after.lives === 0 && after.over === 'dead', `granit : diamant touché 3 fois → plus de vies ${JSON.stringify(after)}`);
+      await slow.screenshot({ path: `${OUT}/mg-granit-perdu.png` });
+      await fast.bringToFront();
+      const box = await (await fast.$('.mg-granit canvas')).boundingBox();
+      const k = box.width / 360;
+      let shot = false, taps = 0;
+      for (let step = 0; step < 900; step++) {
+        const t = await fast.evaluate(() => {
+          const g = window.__granit; if (g.st.over) return null;
+          const caps = g.items.current.filter((it) => it.kind === 'cap' && it.z > 0.15);
+          if (!caps.length) return { rotate: true };
+          const it = caps[caps.length - 1];
+          return { x: (it.pts[0][0] + it.pts[1][0] + it.pts[2][0]) / 3, y: (it.pts[0][1] + it.pts[1][1] + it.pts[2][1]) / 3 };
+        });
+        if (!t) break;
+        if (t.rotate) {
+          const sx = box.x + box.width * 0.25, sy = box.y + box.height * (0.3 + (step % 3) * 0.2);
+          await fast.mouse.move(sx, sy); await fast.mouse.down();
+          for (let j = 1; j <= 8; j++) await fast.mouse.move(sx + j * 18, sy + (step % 2 ? j * 6 : -j * 4));
+          await fast.mouse.up(); await sleep(350);
+          continue;
+        }
+        await fast.mouse.click(box.x + t.x * k, box.y + t.y * k); taps++;
+        if (!shot && taps === 70) { await fast.screenshot({ path: `${OUT}/mg-granit-telephone.png` }); shot = true; }
+        await sleep(25);
+      }
+      const end = await fast.evaluate(() => ({ removed: window.__granit.st.removed, lives: window.__granit.st.lives, over: window.__granit.st.over }));
+      check(end.over === 'win' && end.lives === 3, `granit : roche entièrement creusée sans toucher le diamant (${taps} touches) ${JSON.stringify(end)}`);
+      await sleep(600);
+      await fast.screenshot({ path: `${OUT}/mg-granit-gagne.png` });
     } else if (id === 'calcul') {
       // le rapide tape 67 dix fois (avec une erreur au début), le lent ne fait que 3 calculs
       for (const [p, n] of [[fast, 10], [slow, 3]]) {
@@ -135,7 +175,7 @@ try {
     console.log(`  ${id} :`, rows.join(' | '));
     check(endless ? rows.length >= 1 : rows.length === 2, `${id} : scores affichés`);
     if (id !== 'maxime' && id !== 'flap') check(/Rapide/.test(rows[0] ?? ''), `${id} : le meilleur joueur est premier`);
-    if (i < 5) {
+    if (i < IDS.length - 1) {
       for (let k = 0; k < 3; k++) {
         await host.evaluate(() => document.querySelector('.stage-bottom .btn-primary')?.click());
         await sleep(600);
