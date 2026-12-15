@@ -149,16 +149,26 @@ try {
       await fast.screenshot({ path: `${OUT}/mg-maxime-telephone.png` });
     } else {
       // le rapide touche les petits adultes, le lent touche tout ce qui bouge
+      // à la moitié du temps, la daronne arrive : le rapide la tape 10 fois vite pour la faire fuir
+      let momShot = false;
       for (const [p, smart] of [[fast, true], [slow, false]]) {
         await p.bringToFront();
-        await p.evaluate(async (smart) => {
-          for (let k = 0; k < (smart ? 55 : 20); k++) {
-            const el = document.querySelector(smart ? '.ds-small:not(.ds-hit-ok)' : '.ds-tall:not(.ds-hit-bad), .ds-elder:not(.ds-hit-bad)');
-            el?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-            await new Promise((r) => setTimeout(r, 120));
+        const t0 = Date.now();
+        for (let k = 0; smart ? Date.now() - t0 < 9000 : k < 20; k++) {
+          const momHere = await p.evaluate(() => !!document.querySelector('.ds-mom-zone:not(.gone)'));
+          if (momHere && smart) {
+            if (!momShot) { await sleep(500); await p.screenshot({ path: `${OUT}/mg-dating-daronne.png` }); momShot = true; }
+            const r = await p.evaluate(async () => { let n = 0; for (let i = 0; i < 12; i++) { const z = document.querySelector('.ds-mom-zone:not(.gone)'); if (!z) break; z.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); n++; await new Promise((r) => setTimeout(r, 60)); } return { n, gone: !!document.querySelector('.ds-mom-zone.gone') }; });
+            check(r.n === 10 && r.gone, `dating : daronne partie après 10 touches rapides ${JSON.stringify(r)}`);
+            await sleep(300);
+            await p.screenshot({ path: `${OUT}/mg-dating-daronne-fuite.png` });
+            continue;
           }
-        }, smart);
+          await p.evaluate((smart) => document.querySelector(smart ? '.ds-small:not(.ds-hit-ok)' : '.ds-tall:not(.ds-hit-bad), .ds-elder:not(.ds-hit-bad)')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), smart);
+          await sleep(120);
+        }
       }
+      check(momShot, 'dating : la daronne est apparue');
       await fast.bringToFront();
       await fast.screenshot({ path: `${OUT}/mg-dating-telephone.png` });
     }

@@ -2,6 +2,8 @@
 // Il faut toucher UNIQUEMENT les petits adultes (proportions d'adulte, juste plus petits) :
 // les hommes portent une casquette, les femmes une robe ou une jupe.
 // Pièges : les grands (sans casquette, femmes en pantalon) et les personnes âgées. Bonne cible +1, piège −1 (jamais sous 0).
+// À la moitié du temps, la daronne de Clint débarque au milieu : plus personne n'apparaît tant qu'on ne l'a pas
+// fait fuir en la touchant MOM_HITS fois rapidement (sans toucher pendant 0,7 s, le compteur redescend).
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
 
@@ -9,6 +11,10 @@ import { COUNTDOWN } from './countdown';
 const SAFETY = 700;
 const FIELD_W = 100; // unités : % de la largeur
 const FIELD_H = 130; // hauteur de la zone en % de la largeur (zone 100 × 130)
+export const MOM_HITS = 10;
+const MOM_DECAY_AFTER = 700; // ms sans toucher avant que le compteur redescende
+const MOM_DECAY_EVERY = 300;
+interface Mom { phase: 'none' | 'here' | 'gone'; hits: number; last: number; decay: number; at: number; hitAt: number }
 
 type Kind = 'small' | 'tall' | 'elder';
 export interface Pop { id: number; kind: Kind; girl: boolean; x: number; y: number; h: number; look: number; until: number; born: number; hit?: 'ok' | 'bad' }
@@ -70,6 +76,48 @@ export function Person({ p }: { p: Pop }) {
   );
 }
 
+/** La daronne de Clint : grosse dame en robe de chambre à fleurs, bigoudis, verrue, rouleau à pâtisserie. */
+export function Mom({ hurt }: { hurt: boolean }) {
+  const O = '#2b1d14';
+  return (
+    <svg viewBox="0 0 140 170" className="ds-svg" aria-hidden>
+      <g stroke={O} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round">
+        {/* pantoufles */}
+        <ellipse cx="50" cy="163" rx="16" ry="6" fill="#f28ab2" /><ellipse cx="90" cy="163" rx="16" ry="6" fill="#f28ab2" />
+        {/* jambes */}
+        <rect x="42" y="140" width="15" height="22" rx="6" fill="#e9b28f" /><rect x="83" y="140" width="15" height="22" rx="6" fill="#e9b28f" />
+        {/* robe de chambre */}
+        <path d="M70 52 C 18 52 6 100 14 132 Q 18 148 70 148 Q 122 148 126 132 C 134 100 122 52 70 52 Z" fill="#8e6fc4" />
+        <path d="M70 60 v86" fill="none" stroke="#6b4f9e" />
+        <path d="M30 100 q40 12 80 0" fill="none" stroke="#e8d06a" strokeWidth="5" />
+        {/* bras + rouleau à pâtisserie */}
+        <path d="M22 78 q-16 18 -6 40 q6 6 12 0 q-4 -16 6 -30" fill="#8e6fc4" />
+        <path d="M118 78 q18 8 16 34 q-6 6 -12 0 q0 -16 -8 -24" fill="#8e6fc4" />
+        <rect x="114" y="102" width="26" height="9" rx="4" fill="#d9a066" transform="rotate(-35 127 106)" />
+        <circle cx="21" cy="117" r="6.5" fill="#e9b28f" /><circle cx="128" cy="113" r="6.5" fill="#e9b28f" />
+        {/* cou + double menton + tête */}
+        <ellipse cx="70" cy="52" rx="24" ry="10" fill="#e9b28f" />
+        <circle cx="70" cy="32" r="25" fill="#e9b28f" />
+        {/* cheveux gris-mauve en pétard + bigoudis */}
+        <path d="M45 30 q-4 -22 14 -24 q11 -10 24 0 q18 2 12 24 q-6 -12 -12 -12 q-14 6 -26 0 q-8 2 -12 12 Z" fill="#a59ab8" />
+        <rect x="50" y="4" width="10" height="7" rx="3" fill="#ff7eb6" /><rect x="64" y="0" width="10" height="7" rx="3" fill="#7ec8ff" /><rect x="78" y="4" width="10" height="7" rx="3" fill="#ffd166" />
+        {/* boucles d'oreilles */}
+        <circle cx="45" cy="40" r="3" fill="#ffd166" /><circle cx="95" cy="40" r="3" fill="#ffd166" />
+      </g>
+      {/* visage */}
+      <path d={hurt ? 'M57 27 l7 3 M83 27 l-7 3' : 'M55 25 q8 -5 15 1 q7 -6 15 -1'} fill="none" stroke={O} strokeWidth="3" strokeLinecap="round" />
+      {hurt
+        ? <><path d="M58 32 l5 3 l-5 3 M82 32 l-5 3 l5 3" fill="none" stroke={O} strokeWidth="2.2" strokeLinecap="round" /></>
+        : <><circle cx="61" cy="32" r="2.6" fill={O} /><circle cx="79" cy="32" r="2.6" fill={O} /></>}
+      <ellipse cx="70" cy="40" rx="6" ry="4.5" fill="#d98a6c" stroke={O} strokeWidth="1.6" />
+      <circle cx="68" cy="40.5" r="1" fill={O} /><circle cx="72" cy="40.5" r="1" fill={O} />
+      <path d={hurt ? 'M60 50 q10 -6 20 0' : 'M58 50 q12 -7 24 0'} fill="#7a2230" stroke={O} strokeWidth="2" strokeLinejoin="round" />
+      <circle cx="86" cy="44" r="2.2" fill="#6b3a26" /><path d="M86 42 l2 -4 M86.5 42 l-1 -4" stroke={O} strokeWidth="0.9" />
+      <ellipse cx="53" cy="41" rx="4.5" ry="2.8" fill="#f08c8c" opacity=".6" /><ellipse cx="87" cy="38" rx="4" ry="2.5" fill="#f08c8c" opacity=".6" />
+    </svg>
+  );
+}
+
 export function DatingSim({ endsAt, onFinish }: MinigameProps) {
   const [t0] = useState(() => Date.now());
   const [now, setNow] = useState(Date.now());
@@ -83,6 +131,10 @@ export function DatingSim({ endsAt, onFinish }: MinigameProps) {
   const done = useRef(false);
   const startAt = t0 + COUNTDOWN;
   const stopAt = endsAt - SAFETY;
+  const momAt = startAt + (stopAt - startAt) / 2;
+  const momRef = useRef<Mom>({ phase: 'none', hits: 0, last: 0, decay: 0, at: 0, hitAt: 0 });
+  const [mom, setMom] = useState<Mom>(momRef.current);
+  const putMom = (m: Mom) => { momRef.current = m; setMom(m); };
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -93,6 +145,13 @@ export function DatingSim({ endsAt, onFinish }: MinigameProps) {
         return;
       }
       if (n < startAt) return;
+      // la daronne arrive à la moitié du temps (une seule fois) ; tant qu'elle est là, personne n'apparaît
+      const m = momRef.current;
+      if (m.phase === 'none' && n >= momAt) { popsRef.current = []; setPops([]); putMom({ ...m, phase: 'here', at: n, last: n }); navigator.vibrate?.([100, 60, 100]); return; }
+      if (m.phase === 'here') {
+        if (m.hits > 0 && n - m.last > MOM_DECAY_AFTER && n - m.decay > MOM_DECAY_EVERY) putMom({ ...m, hits: m.hits - 1, decay: n });
+        return;
+      }
       const k = Math.min(1, (n - startAt) / Math.max(1, stopAt - startAt)); // 0 → 1 : ça accélère
       // calcul hors de setState (React peut rejouer une fonction de mise à jour : pas d'effet de bord dedans)
       let list = popsRef.current.filter((p) => p.until > n || (p.hit && p.until + 250 > n));
@@ -114,6 +173,7 @@ export function DatingSim({ endsAt, onFinish }: MinigameProps) {
       if (list.length !== popsRef.current.length || list.some((p, i) => p !== popsRef.current[i])) { popsRef.current = list; setPops(list); }
     }, 50);
     return () => clearInterval(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startAt, stopAt, onFinish]);
 
   const tap = (p: Pop) => (e: React.PointerEvent) => {
@@ -128,6 +188,18 @@ export function DatingSim({ endsAt, onFinish }: MinigameProps) {
     navigator.vibrate?.(ok ? 10 : 80);
     popsRef.current = popsRef.current.map((x) => (x.id === p.id ? { ...x, hit: ok ? 'ok' as const : 'bad' as const, until: Date.now() } : x));
     setPops(popsRef.current);
+  };
+
+  const hitMom = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const m = momRef.current;
+    if (m.phase !== 'here' || done.current) return;
+    const n = Date.now();
+    const hits = m.hits + 1;
+    navigator.vibrate?.(15);
+    if (hits >= MOM_HITS) { putMom({ ...m, hits, phase: 'gone', at: n, hitAt: n }); next.current = n + 300; return; }
+    putMom({ ...m, hits, last: n, hitAt: n });
   };
 
   const progress = Math.min(1, Math.max(0, (now - startAt) / Math.max(1, stopAt - startAt)));
@@ -148,6 +220,16 @@ export function DatingSim({ endsAt, onFinish }: MinigameProps) {
             {p.hit === 'bad' && <span className="ds-fx bad">−1</span>}
           </div>
         ))}
+        {mom.phase === 'here' && (
+          <div className="ds-mom-zone" onPointerDown={hitMom}>
+            <div className="ds-mom-msg anim-pop">😱 Ta daronne est là !<br /><small>Clique pour la faire fuir</small></div>
+            <div key={mom.hitAt} className={`ds-mom ${mom.hits ? 'ds-mom-hit' : 'ds-mom-in'}`}><Mom hurt={now - mom.hitAt < 220} /></div>
+            <div className="ds-mom-bar"><i style={{ width: `${(mom.hits / MOM_HITS) * 100}%` }} /><span>👊 {mom.hits} / {MOM_HITS}</span></div>
+          </div>
+        )}
+        {mom.phase === 'gone' && now - mom.at < 1400 && (
+          <div className="ds-mom-zone gone"><div className="ds-mom ds-mom-out"><Mom hurt /></div><div className="ds-mom-msg">💨 Elle est partie !</div></div>
+        )}
         {now < startAt && <div className="mg-overlay"><div className="mg-count anim-pop" key={left}>{left || 'GO'}</div></div>}
         {now >= stopAt && <div className="mg-overlay"><div className="mg-count" style={{ fontSize: '2em' }}>Terminé !<br />{score} 💘</div></div>}
       </div>

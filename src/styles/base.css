@@ -484,3 +484,19 @@ table.results th, table.results td { padding: 6px 8px; border-bottom: 1px solid 
 .granit-lives { display: flex; gap: 2px; font-size: 1.1em; }
 .granit-lives .lost { filter: grayscale(1); opacity: .3; }
 .granit-pct { font-size: 1.2em; white-space: nowrap; }
+
+/* Dating Sim : la daronne */
+.ds-mom-zone { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(60,0,20,.35); touch-action: none; cursor: pointer; }
+.ds-mom-zone.gone { pointer-events: none; background: none; }
+.ds-mom-msg { position: absolute; top: 4%; left: 50%; translate: -50% 0; width: 90%; text-align: center; font-weight: 900; font-size: 1.5em; color: #fff; background: #e5484d; border: 3px solid #fff; border-radius: 14px; padding: 6px 8px; box-shadow: 0 6px 16px rgba(0,0,0,.35); line-height: 1.1; }
+.ds-mom-msg small { font-size: .62em; }
+.ds-mom { width: 82%; aspect-ratio: 140 / 170; margin-top: 12%; filter: drop-shadow(0 8px 8px rgba(0,0,0,.4)); }
+.ds-mom-in { animation: ds-mom-in .45s cubic-bezier(.2,.9,.3,1.3); }
+.ds-mom-hit { animation: ds-mom-hit .18s ease-out; }
+.ds-mom-out { animation: ds-mom-out 1s ease-in forwards; }
+.ds-mom-bar { position: absolute; bottom: 4%; left: 8%; right: 8%; height: 26px; border-radius: 99px; background: rgba(0,0,0,.45); border: 2px solid #fff; overflow: hidden; }
+.ds-mom-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #f4b400, #e5484d); transition: width .12s; }
+.ds-mom-bar span { position: relative; display: block; text-align: center; font-weight: 900; color: #fff; line-height: 22px; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+@keyframes ds-mom-in { from { transform: translateY(60%) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ds-mom-hit { 0% { transform: scale(.93) rotate(-3deg); } 60% { transform: scale(1.03) rotate(2deg); } 100% { transform: none; } }
+@keyframes ds-mom-out { 0% { transform: none; } 20% { transform: translateY(-6%) rotate(-6deg); } 100% { transform: translateX(140%) rotate(18deg); opacity: .2; } }
