@@ -32,7 +32,8 @@ export function PreviewModal({ quizId, titles, start, onClose }: { quizId: strin
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const base = `${location.pathname}${location.search}`;
+  // ?apercu=… : adresse neuve à chaque aperçu → jamais une ancienne version de la page gardée en cache
+  const base = `${location.pathname}?apercu=${run}`;
   const hostUrl = `${base}#/run/${quizId}?preview=${run}&q=${idx}`;
   const phoneUrl = `${base}#/j/${run}?l=1&apercu=1`;
 
