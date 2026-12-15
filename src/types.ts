@@ -53,6 +53,8 @@ export interface Question {
   points: 0 | 1 | 2;
   /** explication affichée après la réponse */
   note?: string;
+  /** image montrée sur le grand écran à la révélation (data URL ou lien) */
+  revealImage?: string;
   /** ancien champ : couleur de fond (remplacé par look.bg) */
   bg?: string;
   /** apparence propre à cette question (sinon celle du quiz) */

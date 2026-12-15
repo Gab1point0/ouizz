@@ -147,6 +147,7 @@ export function EditorPage({ quizId }: { quizId: string }) {
               <MediaEditor q={q} setQ={setQ} />
               <SpeechEditor q={q} setQ={setQ} />
               <TypeEditor q={q} setQ={setQ} />
+              {q.type !== 'slide' && <RevealImageEditor q={q} setQ={setQ} />}
               {questionProblems(q).map((p) => <div key={p} className="problems">⚠ {p}</div>)}
             </div>
             <SidePanel q={q} setQ={setQ} onAll={applyLookToAll} onMusic={applyMusic} prevMusic={quiz.questions[sel - 1]?.music} hasNext={sel + 1 < quiz.questions.length} />
@@ -261,6 +262,45 @@ function MediaEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
             <button className="btn" onClick={fromUrl} disabled={!url.trim()}>OK</button>
           </div>
           <div className="small muted">Astuce : tu peux aussi coller une image (Ctrl+V) ici.</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Image montrée sur le grand écran au moment de la réponse (en même temps que les résultats). */
+function RevealImageEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
+  const [url, setUrl] = useState('');
+  const [crop, setCrop] = useState(false);
+  const set = (src?: string) => setQ((x) => ({ ...x, revealImage: src }));
+  const upload = async () => {
+    const f = await pickFile('image/*');
+    if (f) set(await fileToDataUrl(f));
+  };
+  const src = q.revealImage;
+  return (
+    <div className="card col" style={{ gap: 8 }} onPaste={async (e) => {
+      const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
+      if (f) set(await fileToDataUrl(f));
+    }}>
+      <b>🖼️ Image de la réponse</b>
+      <div className="small muted">Facultatif : elle s’affiche sur le grand écran au moment de la réponse, à côté des résultats des joueurs.</div>
+      {src ? (
+        <div className="col" style={{ alignItems: 'center' }}>
+          <img src={src} alt="" style={{ maxHeight: 220, maxWidth: '100%', borderRadius: 10 }} />
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <button className="btn btn-sm" onClick={upload}>Changer l’image</button>
+            <button className="btn btn-sm" onClick={() => setCrop(true)}>✂ Recadrer</button>
+            <button className="btn btn-sm" onClick={() => set(undefined)}>Retirer</button>
+          </div>
+          {crop && <CropModal src={src} onClose={() => setCrop(false)} onDone={(s2) => { set(s2); setCrop(false); }} />}
+        </div>
+      ) : (
+        <div className="row">
+          <button className="btn" onClick={upload}>🖼 Choisir une image</button>
+          <input className="input" style={{ width: 260 }} placeholder="…ou coller un lien d’image" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) { set(url.trim()); setUrl(''); } }} />
+          <button className="btn" onClick={() => { set(url.trim()); setUrl(''); }} disabled={!url.trim()}>OK</button>
+          <span className="small muted">ou Ctrl+V ici</span>
         </div>
       )}
     </div>

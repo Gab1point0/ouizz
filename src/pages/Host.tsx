@@ -388,7 +388,12 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
             <div className="stage-title"><QTitle title={q.title} minigame={q.minigame} /></div>
             <div className="stage-body" style={{ flexDirection: 'column' }}>
               {q.media?.kind === 'video' && q.media.audioOnly && q.media.revealVideo && (isBlind(q) ? <div className="blind-slot" data-blind-slot /> : <MediaView media={{ ...q.media, audioOnly: false }} />)}
-              <Results game={game} q={q} pq={pq} reveal />
+              {q.revealImage ? (
+                <div className="reveal-split">
+                  <div className="reveal-split-main"><Results game={game} q={q} pq={pq} reveal /></div>
+                  <img className="reveal-image anim-pop" src={q.revealImage} alt="" />
+                </div>
+              ) : <Results game={game} q={q} pq={pq} reveal />}
               {q.note && <div className="card anim-slide" style={{ maxWidth: 900 }}>💡 {q.note}</div>}
             </div>
             {controls}

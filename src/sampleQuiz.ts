@@ -27,7 +27,7 @@ export function makeSampleQuiz(): Quiz {
     updatedAt: Date.now(),
     questions: [
       q('slide', { title: 'Bienvenue !', body: 'Ce quiz montre chaque type de question.\nPrends ton téléphone et réponds le plus vite possible.' }),
-      q('choice', { title: 'Quelle est la capitale de l’Australie ?', answers: [ch('Sydney'), ch('Canberra', true), ch('Melbourne'), ch('Perth')], note: 'Canberra a été choisie comme compromis entre Sydney et Melbourne.' }),
+      q('choice', { title: 'Quelle est la capitale de l’Australie ?', answers: [ch('Sydney'), ch('Canberra', true), ch('Melbourne'), ch('Perth')], revealImage: `${import.meta.env.BASE_URL}maps/oceanie.svg`, note: 'Canberra a été choisie comme compromis entre Sydney et Melbourne.' }),
       q('choice', { title: 'Lesquels sont des mammifères ?', multi: true, partial: true, answers: [ch('Dauphin', true), ch('Requin'), ch('Chauve-souris', true), ch('Manchot')] }),
       q('truefalse', { title: 'La Grande Muraille de Chine est visible à l’œil nu depuis la Lune.', correctBool: false, note: 'C’est une légende !' }),
       q('type', { title: 'Quel est le plus grand océan du monde ?', accepted: ['Pacifique', 'océan Pacifique'] }),
