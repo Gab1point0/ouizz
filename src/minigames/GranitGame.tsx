@@ -2,7 +2,10 @@
 // on tape sur les blocs pour les casser couche par couche jusqu'au cœur : un diamant bleu clair.
 // Taper sur le diamant = −1 vie (3 vies). Le premier à dégager entièrement son diamant gagne.
 // Géométrie et score : granitGeo.ts. Rendu : canvas 2D (tri des faces du fond vers l'avant).
+// Wilson, le petit mineur à casquette en bas à gauche, casse de temps en temps un bloc (jamais le diamant).
+// Sons synthétisés : craquement de pierre (bruit filtré + coup sourd) et « cling » cristallin sur le diamant.
 import { useEffect, useRef, useState } from 'react';
+import { isSoundEnabled } from '../sfx';
 import type { MinigameProps } from './index';
 import { COUNTDOWN } from './countdown';
 import { CORE, IDENT, LAYERS, apply, at, cross, dot, granitScore, inPoly, makeRock, sub, turn, type M3, type V3 } from './granitGeo';
@@ -34,6 +37,8 @@ interface St {
   levels: number[]; m: M3; vx: number; vy: number;
   chips: Chip[]; flash: number; shake: number; removed: number; lives: number;
   over: '' | 'win' | 'dead' | 'time'; endAt: number; hint: number;
+  /** Wilson : prochain coup de pioche (Date.now), début du coup en cours (0 = au repos), coup porté */
+  wNext: number; wSwing: number; wHit: boolean;
 }
 interface Item { kind: 'cap' | 'wall' | 'core'; face: number; pts: [number, number][]; z: number; fill: string; specks?: boolean; k?: number; tri?: V3[] }
 
@@ -42,7 +47,7 @@ const rgb = (c: [number, number, number], k: number, d = 0) => `rgb(${c.map((v) 
 export function GranitGame({ endsAt, onFinish }: MinigameProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [t0] = useState(() => Date.now());
-  const st = useRef<St>({ levels: rock.faces.map(() => LAYERS), m: turn(IDENT, 0.35, -0.25), vx: 0, vy: 0, chips: [], flash: 0, shake: 0, removed: 0, lives: LIVES, over: '', endAt: 0, hint: 0 });
+  const st = useRef<St>({ levels: rock.faces.map(() => LAYERS), m: turn(IDENT, 0.35, -0.25), vx: 0, vy: 0, chips: [], flash: 0, shake: 0, removed: 0, lives: LIVES, over: '', endAt: 0, hint: 0, wNext: t0 + COUNTDOWN + 3500, wSwing: 0, wHit: false });
   const items = useRef<Item[]>([]);
   const [hud, setHud] = useState({ removed: 0, lives: LIVES, over: '' as St['over'], score: 0 });
   const done = useRef(false);
@@ -68,7 +73,7 @@ export function GranitGame({ endsAt, onFinish }: MinigameProps) {
   }, [stopAt]);
 
   /** Casse la couche du dessus d'une colonne (x, y = point touché, pour les éclats). */
-  const dig = (f: number, x = W / 2, y = H / 2) => {
+  const dig = (f: number, x = W / 2, y = H / 2, byWilson = false) => {
     const s = st.current;
     if (s.levels[f] <= 0 || s.over) return;
     const k = s.levels[f];
@@ -79,10 +84,13 @@ export function GranitGame({ endsAt, onFinish }: MinigameProps) {
       const a = Math.random() * Math.PI * 2, v = 0.08 + Math.random() * 0.22;
       s.chips.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.12, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.02, s: 3 + Math.random() * 5, col: i % 3 ? rgb(base, 0.8 + Math.random() * 0.3) : SPECK[i % SPECK.length], t: 0, life: 650 + Math.random() * 300 });
     }
-    navigator.vibrate?.(8);
+    crack(k, byWilson ? 0.55 : 1);
+    if (!byWilson) navigator.vibrate?.(8);
     setHud((h) => ({ ...h, removed: s.removed }));
     if (s.removed >= TOTAL) finish('win');
   };
+  const digRef = useRef(dig);
+  digRef.current = dig;
   const hitDiamond = (x: number, y: number) => {
     const s = st.current;
     if (s.over) return;
@@ -91,6 +99,7 @@ export function GranitGame({ endsAt, onFinish }: MinigameProps) {
       const a = Math.random() * Math.PI * 2, v = 0.05 + Math.random() * 0.2;
       s.chips.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: 0, vr: 0.01, s: 2 + Math.random() * 3, col: '#bfefff', t: 0, life: 700, blue: true });
     }
+    cling();
     navigator.vibrate?.([60, 40, 120]);
     setHud((h) => ({ ...h, lives: s.lives }));
     if (s.lives <= 0) finish('dead');
@@ -117,6 +126,7 @@ export function GranitGame({ endsAt, onFinish }: MinigameProps) {
   };
   const down = (e: React.PointerEvent) => {
     e.preventDefault();
+    audio(); // le son ne peut démarrer qu'après un geste
     if (drag.current) return; // un seul doigt
     (e.target as Element).setPointerCapture?.(e.pointerId);
     const [x, y] = toCanvas(e);
@@ -228,6 +238,27 @@ export function GranitGame({ endsAt, onFinish }: MinigameProps) {
         }
       }
       ctx.restore();
+      // Wilson : un coup de pioche toutes les 4 à 6,5 s ; il vise le bloc visible le plus proche de lui
+      const wall0 = Date.now();
+      if (!s.over && wall0 >= startAt) {
+        if (!s.wSwing && wall0 >= s.wNext) { s.wSwing = wall0; s.wHit = false; }
+        if (s.wSwing && !s.wHit && wall0 - s.wSwing >= W_HIT) {
+          s.wHit = true;
+          let best = -1, bd = Infinity;
+          for (const it of list) {
+            if (it.kind !== 'cap' || it.z < 0.1) continue;
+            const cx = (it.pts[0][0] + it.pts[1][0] + it.pts[2][0]) / 3, cy = (it.pts[0][1] + it.pts[1][1] + it.pts[2][1]) / 3;
+            const d = Math.hypot(cx - W_TIP[0], cy - W_TIP[1]);
+            if (d < bd) { bd = d; best = list.indexOf(it); }
+          }
+          if (best >= 0) {
+            const it = list[best];
+            digRef.current(it.face, (it.pts[0][0] + it.pts[1][0] + it.pts[2][0]) / 3, (it.pts[0][1] + it.pts[1][1] + it.pts[2][1]) / 3, true);
+          }
+        }
+        if (s.wSwing && wall0 - s.wSwing >= W_SWING) { s.wSwing = 0; s.wNext = wall0 + 4000 + Math.random() * 2500; }
+      }
+      drawWilson(ctx, s.wSwing ? wall0 - s.wSwing : -1, now);
       // éclats
       s.chips = s.chips.filter((c) => (c.t += dt) < c.life);
       for (const c of s.chips) {
@@ -271,7 +302,7 @@ export function GranitGame({ endsAt, onFinish }: MinigameProps) {
         {hud.over === 'win' && <div className="mg-overlay" style={{ background: 'rgba(20,60,90,.35)' }}><div className="mg-count" style={{ fontSize: '1.8em' }}>💎 Bravo !<br />{hud.score} pts</div></div>}
         {hud.over === 'time' && <div className="mg-overlay"><div className="mg-count" style={{ fontSize: '1.8em' }}>⏱ Temps écoulé<br />⛏️ {pct} % creusé</div></div>}
       </div>
-      <div className="small muted center">Tape sur le granit pour le casser, couche par couche. Glisse le doigt pour tourner la roche. <b>Ne tape pas le diamant bleu</b> : −1 vie !</div>
+      <div className="small muted center">Tape sur le granit pour le casser, couche par couche. Glisse le doigt pour tourner la roche. <b>Ne tape pas le diamant bleu</b> : −1 vie ! Wilson le mineur t’aide un peu.</div>
     </div>
   );
 }
@@ -314,4 +345,121 @@ function drawDiamond(c: C, m: M3, now: number) {
     c.beginPath(); c.moveTo(x - s, y); c.lineTo(x, y + s * 0.25); c.lineTo(x + s, y); c.lineTo(x, y - s * 0.25); c.fill();
   }
   c.globalAlpha = 1;
+}
+
+// ---------------------------------------------------------------- Wilson, le petit mineur
+const W_SWING = 820; // durée d'un coup de pioche (ms)
+const W_HIT = 470; // instant où la pioche frappe
+const W_POS: [number, number] = [38, 354]; // ses pieds
+const W_SCALE = 1.3;
+const W_TIP: [number, number] = [100, 280]; // où arrive la pioche
+/** Angle de la pioche : au repos sur l'épaule, levée en arrière, puis frappe vers la roche. */
+function pickAngle(t: number): number {
+  if (t < 0) return -0.75;
+  if (t < 380) { const k = t / 380; return -0.75 - 1.55 * (k * (2 - k)); } // on lève
+  if (t < W_HIT) { const k = (t - 380) / (W_HIT - 380); return -2.3 + 1.95 * k * k; } // on frappe
+  if (t < W_HIT + 120) return -0.35; // impact contre la roche
+  const k = Math.min(1, (t - W_HIT - 120) / (W_SWING - W_HIT - 120)); return -0.35 - 0.4 * k; // retour
+}
+function drawWilson(c: C, swing: number, now: number) {
+  const [fx, fy] = W_POS;
+  const bob = swing < 0 ? Math.sin(now / 320) * 1.2 : 0;
+  const lean = swing >= 0 && swing > 380 && swing < W_HIT + 120 ? 3 : 0;
+  const O = '#2b1d14';
+  const ang = pickAngle(swing);
+  const behind = ang < -1.15; // pioche levée : derrière la tête (on lit toujours « WILSON »)
+  c.save();
+  c.translate(fx, fy);
+  c.scale(W_SCALE, W_SCALE);
+  c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = O; c.lineWidth = 1.6;
+  // ombre
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(2, 0, 20, 4, 0, 0, Math.PI * 2); c.fill();
+  // jambes + bottes
+  c.fillStyle = '#2f4b8a';
+  c.beginPath(); c.roundRect(-9, -22, 8, 18, 2); c.fill(); c.stroke();
+  c.beginPath(); c.roundRect(2, -22, 8, 18, 2); c.fill(); c.stroke();
+  c.fillStyle = '#3b2a1c';
+  c.beginPath(); c.roundRect(-11, -6, 11, 6, 2); c.fill(); c.stroke();
+  c.beginPath(); c.roundRect(1, -6, 12, 6, 2); c.fill(); c.stroke();
+  c.translate(lean, bob);
+  // bras + pioche (tournent autour de l'épaule droite)
+  const arm = () => {
+    c.save();
+    c.translate(9, -42);
+    c.rotate(ang);
+    c.lineWidth = 5; c.strokeStyle = '#f08a24'; c.beginPath(); c.moveTo(0, 0); c.lineTo(11, 0); c.stroke(); // bras
+    c.lineWidth = 3.2; c.strokeStyle = '#8a5a2b'; c.beginPath(); c.moveTo(6, 0); c.lineTo(40, 0); c.stroke(); // manche
+    c.lineWidth = 1.2; c.strokeStyle = O; c.fillStyle = '#9aa3ad';
+    c.beginPath(); c.moveTo(37, -13); c.quadraticCurveTo(45, -2, 39, 0); c.quadraticCurveTo(45, 2, 37, 13); c.quadraticCurveTo(41, 0, 37, -13); c.fill(); c.stroke(); // fer
+    c.fillStyle = '#f2c29b'; c.beginPath(); c.arc(11, 0, 3.2, 0, Math.PI * 2); c.fill(); c.stroke(); // main
+    c.restore();
+  };
+  if (behind) arm();
+  // corps : t-shirt orange + salopette bleue
+  c.fillStyle = '#f08a24'; c.beginPath(); c.roundRect(-12, -46, 24, 26, 7); c.fill(); c.stroke();
+  c.fillStyle = '#3d63b8'; c.beginPath(); c.roundRect(-10, -36, 20, 17, 4); c.fill(); c.stroke();
+  c.fillStyle = '#f5c518'; c.beginPath(); c.arc(-6, -34, 1.6, 0, Math.PI * 2); c.arc(6, -34, 1.6, 0, Math.PI * 2); c.fill();
+  // tête
+  c.fillStyle = '#f2c29b'; c.beginPath(); c.arc(0, -58, 11, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.fillStyle = O; c.beginPath(); c.arc(3, -58, 1.5, 0, Math.PI * 2); c.arc(8, -58, 1.5, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(6, -53.5, 3, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+  c.fillStyle = '#e8a07c'; c.beginPath(); c.arc(-6, -55, 2.4, 0, Math.PI * 2); c.fill(); // joue
+  // casquette rouge « WILSON »
+  c.fillStyle = '#d62f2f';
+  c.beginPath(); c.moveTo(-13, -62); c.quadraticCurveTo(-12, -77, 2, -77); c.quadraticCurveTo(15, -77, 15, -62); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(13, -63); c.lineTo(27, -62); c.quadraticCurveTo(28, -59, 25, -59); c.lineTo(12, -60); c.closePath(); c.fill(); c.stroke(); // visière
+  c.fillStyle = '#ffffff'; c.font = '900 6.6px "Arial Black", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('WILSON', 1.5, -67.5);
+  if (!behind) arm();
+  // « tac ! » à l'impact
+  if (swing >= W_HIT && swing < W_HIT + 260) {
+    c.globalAlpha = 1 - (swing - W_HIT) / 260;
+    c.font = '900 13px "Arial Black", Arial, sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.6)'; c.fillStyle = '#ffe28a';
+    c.strokeText('tac !', 34, -80); c.fillText('tac !', 34, -80);
+    c.globalAlpha = 1;
+  }
+  c.restore();
+}
+
+// ---------------------------------------------------------------- sons
+let actx: AudioContext | null = null;
+let noise: AudioBuffer | null = null;
+function audio(): AudioContext | null {
+  try {
+    actx ??= new AudioContext();
+    if (actx.state === 'suspended') void actx.resume();
+    if (!noise) {
+      noise = actx.createBuffer(1, Math.floor(actx.sampleRate * 0.25), actx.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return actx;
+  } catch { return null; }
+}
+/** Craquement de pierre : bruit filtré très court + petit coup sourd ; plus grave en profondeur. */
+function crack(layer: number, vol = 1) {
+  const c = audio();
+  if (!c || !noise || !isSoundEnabled() || c.state !== 'running') return;
+  const t = c.currentTime;
+  const src = c.createBufferSource(); src.buffer = noise; src.playbackRate.value = 0.8 + Math.random() * 0.5;
+  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700 + layer * 380 + Math.random() * 400; bp.Q.value = 1.3;
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55 * vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+  src.connect(bp).connect(g).connect(c.destination); src.start(t, Math.random() * 0.1); src.stop(t + 0.16);
+  const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.09);
+  const g2 = c.createGain(); g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.35 * vol, t + 0.005); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+  o.connect(g2).connect(c.destination); o.start(t); o.stop(t + 0.12);
+}
+/** « Cling » cristallin du diamant : quelques harmoniques aiguës qui résonnent. */
+function cling() {
+  const c = audio();
+  if (!c || !isSoundEnabled() || c.state !== 'running') return;
+  const t = c.currentTime;
+  [[2093, 0.16], [3136, 0.09], [4699, 0.05], [6272, 0.03]].forEach(([f, v], i) => {
+    for (const d of [0, 0.075]) {
+      const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f * (d ? 1.003 : 1);
+      const g = c.createGain(); const t0 = t + d;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v * (d ? 0.6 : 1), t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9 - i * 0.15);
+      o.connect(g).connect(c.destination); o.start(t0); o.stop(t0 + 1);
+    }
+  });
 }

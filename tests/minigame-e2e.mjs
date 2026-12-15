@@ -84,6 +84,13 @@ try {
       // le lent creuse au centre puis tape 3 fois sur le diamant (3 vies perdues) ; le rapide casse toute la roche en vrais clics
       const tapCenter = async (p, n) => { const b = await (await p.$('.mg-granit canvas')).boundingBox(); for (let k = 0; k < n; k++) { await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(120); } };
       await fast.screenshot({ path: `${OUT}/mg-granit-debut.png` });
+      // Wilson le mineur donne un coup de pioche toutes les 4 à 6,5 s
+      await fast.waitForFunction(() => window.__granit.st.wSwing > 0 && Date.now() - window.__granit.st.wSwing > 380, { polling: 20, timeout: 12000 });
+      await fast.screenshot({ path: `${OUT}/mg-granit-wilson.png` });
+      await fast.waitForFunction(() => Date.now() - window.__granit.st.wSwing > 480, { polling: 10, timeout: 3000 });
+      await fast.screenshot({ path: `${OUT}/mg-granit-wilson-tac.png` });
+      await sleep(400);
+      check(await fast.evaluate(() => window.__granit.st.removed) >= 1, 'granit : Wilson a cassé un bloc');
       await slow.bringToFront();
       await tapCenter(slow, 3);
       const before = await slow.evaluate(() => window.__granit.st.lives);
@@ -116,6 +123,7 @@ try {
         await sleep(25);
       }
       const end = await fast.evaluate(() => ({ removed: window.__granit.st.removed, lives: window.__granit.st.lives, over: window.__granit.st.over }));
+      check(taps < 240, `granit : Wilson a aidé (${240 - taps} blocs)`);
       check(end.over === 'win' && end.lives === 3, `granit : roche entièrement creusée sans toucher le diamant (${taps} touches) ${JSON.stringify(end)}`);
       await sleep(600);
       await fast.screenshot({ path: `${OUT}/mg-granit-gagne.png` });
