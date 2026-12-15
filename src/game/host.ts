@@ -165,6 +165,17 @@ export class HostGame {
     if (this.s.pausedLeft !== undefined) return this.s.pausedLeft;
     return this.s.endsAt ? Math.max(0, this.s.endsAt - Date.now()) : 0;
   }
+  /** Le joueur qui a donné la bonne réponse (tous les points) le plus vite, après la révélation. Pas pour les mini-jeux. */
+  fastestCorrect(q = this.question): { player: HostPlayer; at: number } | null {
+    if (!q || !isScored(q) || q.type === 'minigame') return null;
+    let best: { player: HostPlayer; at: number } | null = null;
+    for (const [pid, rec] of Object.entries(this.answersFor(q.id))) {
+      const p = this.s.players[pid];
+      if (!p || p.kicked || rec.f !== 1) continue;
+      if (!best || rec.at < best.at) best = { player: p, at: rec.at };
+    }
+    return best;
+  }
   ranking(): HostPlayer[] {
     return this.activePlayers.slice().sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
   }

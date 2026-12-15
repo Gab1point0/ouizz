@@ -115,6 +115,10 @@ export interface GameSettings {
   music: boolean;
   /** équipes (0 = pas d'équipes) */
   teams: number;
+  /** classement : toujours montrer qui est dernier (et avec combien de points) */
+  showLast?: boolean;
+  /** après chaque question : qui a trouvé la bonne réponse en premier */
+  showFastest?: boolean;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -129,6 +133,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   sounds: true,
   music: true,
   teams: 0,
+  showLast: true,
+  showFastest: true,
 };
 
 // ---------------- Apparence ----------------

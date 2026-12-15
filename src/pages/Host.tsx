@@ -93,6 +93,8 @@ function Setup({ quiz, onStart }: { quiz: Quiz; onStart: (s: GameSettings, local
           <Check k="streakBonus" label="Bonus de série" help="+100 par bonne réponse d’affilée" />
           <Check k="autoReveal" label="Révéler dès que tout le monde a répondu" />
           <Check k="leaderboard" label="Classement après chaque question" />
+          <Check k="showLast" label="Montrer le dernier au classement" help="« Le dernier, actuellement, c’est… »" />
+          <Check k="showFastest" label="Montrer le plus rapide à trouver la bonne réponse" />
           <Check k="shuffleQuestions" label="Mélanger l’ordre des questions" />
           <Check k="shuffleAnswers" label="Mélanger l’ordre des réponses" />
           <Check k="sounds" label="Sons" />
@@ -378,6 +380,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
               {logo}
               <span className="chip">Question {s.idx + 1}/{s.order.length}</span>
               <span className="chip">{QT[q.type].icon} {QT[q.type].label}</span>
+              {s.settings.showFastest !== false && <FastestChip game={game} />}
               <span className="spacer" />
               <div className="counter"><b>{Object.keys(game.answersFor(q.id)).length}</b>réponses</div>
             </div>
@@ -436,9 +439,31 @@ function BuzzPanel({ game, showAnswer, onToggle }: { game: HostGame; showAnswer:
   );
 }
 
+const secs = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+
+/** « ⚡ Plus rapide : Léa · 2,4 s » — premier à avoir donné la bonne réponse. */
+function FastestChip({ game }: { game: HostGame }) {
+  const f = game.fastestCorrect();
+  if (!f) return null;
+  return <span className="chip anim-pop" style={{ background: '#ffd23f', color: '#1b2433', fontWeight: 800 }}>⚡ Plus rapide : {f.player.avatar} {f.player.name} · {secs(f.at)}</span>;
+}
+
 function Leaderboard({ game }: { game: HostGame }) {
-  const list = game.ranking().slice(0, 10);
+  const all = game.ranking();
+  const list = all.slice(0, 10);
+  // derniers : tous ceux à égalité avec le dernier (rien si tout le monde est à égalité)
+  const lastScore = all.length >= 2 ? all[all.length - 1].score : null;
+  const lasts = lastScore === null ? [] : all.filter((p) => p.score === lastScore);
+  const last = lasts.length && lasts.length < all.length ? lasts : null;
+  const names = (ps: typeof all) => ps.map((p) => `${p.avatar} ${p.name}`).join(', ').replace(/, ([^,]*)$/, ' et $1');
+  const fast = game.s.settings.showFastest !== false ? game.fastestCorrect() : null;
   return (
+    <>
+    {fast && (
+      <div className="card center anim-pop" style={{ marginBottom: 12, background: '#ffd23f', color: '#1b2433', fontWeight: 800, fontSize: '1.15em' }}>
+        ⚡ Premier à trouver la bonne réponse : {fast.player.avatar} {fast.player.name} <span style={{ fontWeight: 600 }}>en {secs(fast.at)}</span>
+      </div>
+    )}
     <div className="lb">
       {list.map((p, i) => (
         <div key={p.pid} className="lb-row anim-slide" style={{ animationDelay: `${i * 0.07}s`, background: i === 0 ? 'var(--accent)' : undefined, color: i === 0 ? '#fff' : undefined }}>
@@ -451,6 +476,12 @@ function Leaderboard({ game }: { game: HostGame }) {
         </div>
       ))}
     </div>
+    {last && game.s.settings.showLast !== false && (
+      <div className="card center anim-slide" style={{ marginTop: 14, animationDelay: `${list.length * 0.07 + 0.2}s`, fontSize: '1.15em' }}>
+        🐢 {last.length > 1 ? 'Les derniers, actuellement, ce sont' : 'Le dernier, actuellement, c’est'} <b>{names(last)}</b> avec <b>{lastScore} point{(lastScore ?? 0) > 1 ? 's' : ''}</b>
+      </div>
+    )}
+    </>
   );
 }
 
