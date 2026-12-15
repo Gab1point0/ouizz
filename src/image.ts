@@ -39,6 +39,11 @@ export async function fileToDataUrl(file: File, maxDim = 1280): Promise<string> 
   return out;
 }
 
+/** Image du site (ex. carte SVG de la banque) -> data URL JPEG, comme une image importée. */
+export async function urlToDataUrl(url: string, maxDim = 1600, quality = 0.88): Promise<string> {
+  return draw(await loadImage(url), maxDim, quality);
+}
+
 /** Réduit une data URL jusqu'à passer sous maxChars (pour l'envoi aux téléphones). */
 export async function shrinkDataUrl(src: string, maxChars: number): Promise<string> {
   if (src.length <= maxChars) return src;

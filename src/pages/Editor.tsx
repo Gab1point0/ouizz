@@ -9,7 +9,7 @@ import { plain } from '../components/Rich';
 import { hasVoice, speak, SPEECH_LANGS, stopSpeaking } from '../speech';
 import { useEffect, useRef, useState } from 'react';
 import { answerColor, go, MediaView, Modal } from '../components/common';
-import { fileToDataUrl, shrinkDataUrl } from '../image';
+import { fileToDataUrl, shrinkDataUrl, urlToDataUrl } from '../image';
 import { changeType, newQuestion, QT, QTYPES, questionProblems } from '../qtypes';
 import { getQuiz, saveQuiz } from '../storage';
 import { themeStyle } from '../themes';
@@ -311,6 +311,36 @@ const ZONE_TOOLS: { id: ZoneTool; label: string; help: string }[] = [
 ];
 const ZONE_NAMES: Record<string, string> = { circle: 'Cercle', rect: 'Rectangle', poly: 'Forme libre' };
 
+/** Banque de cartes intégrée (public/maps, générées par scripts/make-maps.mjs, données Natural Earth) : sans aucun nom écrit. */
+const MAP_BANK: { f: string; label: string }[] = [
+  { f: 'monde', label: '🌍 Monde' }, { f: 'europe', label: 'Europe' }, { f: 'afrique', label: 'Afrique' }, { f: 'asie', label: 'Asie' },
+  { f: 'amerique-nord', label: 'Amérique du Nord' }, { f: 'amerique-sud', label: 'Amérique du Sud' }, { f: 'oceanie', label: 'Océanie' }, { f: 'antarctique', label: 'Antarctique' },
+];
+const mapUrl = (f: string) => `${import.meta.env.BASE_URL}maps/${f}.svg`;
+
+function MapBankModal({ onPick, onClose }: { onPick: (src: string) => void; onClose: () => void }) {
+  const [busy, setBusy] = useState('');
+  const pick = async (f: string) => {
+    setBusy(f);
+    try { onPick(await urlToDataUrl(mapUrl(f))); } finally { setBusy(''); }
+  };
+  return (
+    <Modal onClose={onClose}>
+      <h2 style={{ marginTop: 0 }}>🗺️ Banque de cartes</h2>
+      <div className="small muted" style={{ marginBottom: 10 }}>Cartes muettes (frontières, sans noms) : choisis-en une, puis trace la zone de la bonne réponse.</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 10 }}>
+        {MAP_BANK.map((m) => (
+          <button key={m.f} className="btn" disabled={!!busy} onClick={() => void pick(m.f)} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, height: 'auto' }}>
+            <img src={mapUrl(m.f)} alt="" style={{ width: '100%', height: 110, objectFit: 'contain', background: '#bfe0f5', borderRadius: 6 }} />
+            <span>{busy === m.f ? '⏳ …' : m.label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="row" style={{ marginTop: 12 }}><span className="spacer" /><button className="btn btn-ghost" onClick={onClose}>Fermer</button></div>
+    </Modal>
+  );
+}
+
 function PinEditor({ q, setQ, upload }: { q: Question; setQ: SetQ; upload: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const zones = zonesOf(q);
@@ -320,6 +350,9 @@ function PinEditor({ q, setQ, upload }: { q: Question; setQ: SetQ; upload: () =>
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [ar, setAr] = useState(zones.find((z) => z.ar)?.ar ?? 1);
   const [crop, setCrop] = useState(false);
+  const [bank, setBank] = useState(false);
+  const pickMap = (src: string) => { setQ((x) => ({ ...x, media: { kind: 'image', src }, zone: undefined, zones: [] })); setSel(-1); setBank(false); };
+  const bankModal = bank && <MapBankModal onPick={pickMap} onClose={() => setBank(false)} />;
   const applyCrop = (src: string, c: CropRect) => {
     const r4 = (n: number) => Math.round(n * 10000) / 10000;
     const nar = (ar * c.h) / c.w;
@@ -381,7 +414,7 @@ function PinEditor({ q, setQ, upload }: { q: Question; setQ: SetQ; upload: () =>
   };
 
   if (!q.media || q.media.kind !== 'image') {
-    return <div className="ed-media"><div className="col" style={{ alignItems: 'center' }}><div>Ajoute l’image sur laquelle les joueurs devront placer leur point.</div><button className="btn btn-primary" onClick={upload}>🖼 Choisir une image</button></div></div>;
+    return <div className="ed-media"><div className="col" style={{ alignItems: 'center' }}><div>Ajoute l’image sur laquelle les joueurs devront placer leur point.</div><div className="row" style={{ justifyContent: 'center' }}><button className="btn btn-primary" onClick={upload}>🖼 Choisir une image</button><button className="btn" onClick={() => setBank(true)}>🗺️ Banque de cartes</button></div></div>{bankModal}</div>;
   }
   const cur = zones[sel];
   return (
@@ -430,6 +463,8 @@ function PinEditor({ q, setQ, upload }: { q: Question; setQ: SetQ; upload: () =>
         {zones.length > 1 && <button className="btn btn-sm btn-ghost" onClick={() => { setZones(() => []); setSel(-1); }}>Tout effacer</button>}
         <button className="btn btn-sm" onClick={() => setCrop(true)}>✂ Recadrer</button>
         <button className="btn btn-sm" onClick={upload}>Changer l’image</button>
+        <button className="btn btn-sm" onClick={() => setBank(true)}>🗺️ Cartes</button>
+        {bankModal}
         {crop && <CropModal src={q.media.src} onClose={() => setCrop(false)} onDone={applyCrop} />}
       </div>
     </div>
