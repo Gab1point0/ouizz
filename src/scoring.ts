@@ -1,6 +1,6 @@
 import type { AnswerPayload, Question } from './types';
 import { normalize, parseBlanks, textMatches } from './util';
-import { inAnyZone, zonesOf } from './zones';
+import { inAnyZone, nearestZoneDistance, zonesOf } from './zones';
 import { daysBetween } from './dates';
 
 /**
@@ -60,7 +60,11 @@ export function grade(q: Question, a: AnswerPayload | undefined): number | null 
     }
     case 'pin': {
       if (typeof a !== 'object' || a === null || !('x' in a)) return 0;
-      return inAnyZone(zonesOf(q), a as { x: number; y: number }) ? 1 : 0;
+      const pt = a as { x: number; y: number };
+      if (!(q.pinZeroAt && q.pinZeroAt > 0)) return inAnyZone(zonesOf(q), pt) ? 1 : 0;
+      // progressif : tout dans la zone, puis de moins en moins en s'éloignant, 0 à « pinZeroAt » du bord
+      const d = nearestZoneDistance(zonesOf(q), pt);
+      return Math.max(0, Math.round((1 - d / q.pinZeroAt) * 100) / 100);
     }
     case 'match': {
       const pairs = q.pairs ?? [];

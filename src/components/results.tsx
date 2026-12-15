@@ -196,7 +196,7 @@ function PinDots({ game, q, reveal }: Props) {
   return (
     <div className="pin-img" style={{ width: 'fit-content', maxWidth: 'min(900px, 100%)', margin: '0 auto' }}>
       <img src={q.media?.src} alt="" style={{ maxHeight: '60vh', width: 'auto', maxWidth: '100%', display: 'block' }} />
-      {reveal && zs.length > 0 && <ZoneShapes zones={zs} className="anim-pop" />}
+      {reveal && zs.length > 0 && <ZoneShapes zones={zs} className="anim-pop" halo={q.pinZeroAt} />}
       {answers(game, q).map(([pid, r], i) => {
         const p = r.a as { x: number; y: number };
         return <span key={pid} className="pin-dot anim-pop" title={nameOf(game, pid)} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, background: answerColor(i) }} />;

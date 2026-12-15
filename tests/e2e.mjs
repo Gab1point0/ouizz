@@ -204,7 +204,9 @@ async function answer(p, type, i) {
     case 'pin': {
       await p.waitForSelector('.pin-img img', { timeout: 10000 });
       const box = await (await p.$('.pin-img img')).boundingBox();
-      await p.mouse.click(box.x + box.width * (i % 2 ? 0.525 : 0.2), box.y + box.height * (i % 2 ? 0.74 : 0.3));
+      // joueur 1 : loin, joueur 2 : dans le cercle, joueur 3 : juste à côté (notation progressive → points partiels)
+      const [px, py] = [[0.2, 0.3], [0.525, 0.74], [0.66, 0.74]][i % 3];
+      await p.mouse.click(box.x + box.width * px, box.y + box.height * py);
       await clickSubmit();
       break;
     }

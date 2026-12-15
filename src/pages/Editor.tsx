@@ -7,7 +7,7 @@ import { CropModal, cropPoint, type CropRect } from '../components/CropModal';
 import { Grip, Sortable } from '../components/Sortable';
 import { plain } from '../components/Rich';
 import { hasVoice, speak, SPEECH_LANGS, stopSpeaking } from '../speech';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { answerColor, go, MediaView, Modal } from '../components/common';
 import { fileToDataUrl, shrinkDataUrl, urlToDataUrl } from '../image';
 import { changeType, newQuestion, QT, QTYPES, questionProblems } from '../qtypes';
@@ -17,7 +17,7 @@ import { AppearanceEditor, ColorField } from '../components/Appearance';
 import { DECOS, LookProvider, qlookOf, resolveLook, tile, TileLabel, TRANSITIONS } from '../style';
 import type { DecoId, Media, QType, Question, QuestionLook, Quiz, SlideMusic, TransitionId, Zone } from '../types';
 import { ZoneShapes } from '../components/ZoneShapes';
-import { polyArea, simplify, zonesOf } from '../zones';
+import { PIN_ZERO_AT, polyArea, simplify, zonesOf } from '../zones';
 import { DATE_MARGINS, DATE_ZERO_AT } from '../dates';
 import { parseBlanks, pickFile, uid, youtubeId } from '../util';
 
@@ -302,13 +302,15 @@ function VideoOptions({ media, set }: { media: Media; set: (m?: Media) => void }
   );
 }
 
-type ZoneTool = 'circle' | 'rect' | 'poly' | 'free';
+type ZoneTool = 'circle' | 'rect' | 'poly' | 'free' | 'pan';
 const ZONE_TOOLS: { id: ZoneTool; label: string; help: string }[] = [
   { id: 'circle', label: '⭕ Cercle', help: 'Clique au centre (ou glisse pour choisir la taille).' },
   { id: 'rect', label: '▭ Rectangle', help: 'Glisse d’un coin à l’autre.' },
   { id: 'poly', label: '📐 Point par point', help: 'Clique chaque sommet, segment par segment ; reclique sur le 1er point (ou « Fermer la forme ») pour terminer.' },
   { id: 'free', label: '✏️ À main levée', help: 'Dessine le contour sans lâcher : la forme se ferme toute seule.' },
+  { id: 'pan', label: '✋ Déplacer', help: 'Glisse pour te déplacer dans l’image zoomée.' },
 ];
+const ZOOMS = [1, 1.5, 2, 3, 4, 6, 8];
 const ZONE_NAMES: Record<string, string> = { circle: 'Cercle', rect: 'Rectangle', poly: 'Forme libre' };
 
 /** Banque de cartes intégrée (public/maps, générées par scripts/make-maps.mjs, données Natural Earth) : sans aucun nom écrit. */
@@ -351,6 +353,45 @@ function PinEditor({ q, setQ, upload }: { q: Question; setQ: SetQ; upload: () =>
   const [ar, setAr] = useState(zones.find((z) => z.ar)?.ar ?? 1);
   const [crop, setCrop] = useState(false);
   const [bank, setBank] = useState(false);
+  // zoom de l'image (pour placer la zone plus précisément) : boutons, Ctrl + molette ou pincement sur le pavé tactile
+  const scroller = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const anchor = useRef<{ fx: number; fy: number; cx: number; cy: number } | null>(null);
+  const pan = useRef<{ x: number; y: number; sl: number; st: number } | null>(null);
+  const zoomTo = (z: number, clientX?: number, clientY?: number) => {
+    const sc = scroller.current, img = ref.current;
+    const nz = Math.min(8, Math.max(1, Math.round(z * 100) / 100));
+    if (!sc || !img || nz === zoom) return;
+    const sr = sc.getBoundingClientRect(), ir = img.getBoundingClientRect();
+    const cx = (clientX ?? sr.left + sr.width / 2) - sr.left, cy = (clientY ?? sr.top + sr.height / 2) - sr.top;
+    // point de l'image sous le curseur (ou au centre) : il reste au même endroit après le zoom
+    anchor.current = { fx: (cx + sr.left - ir.left) / ir.width, fy: (cy + sr.top - ir.top) / ir.height, cx, cy };
+    setZoom(nz);
+    if (nz === 1 && tool === 'pan') setTool('circle');
+  };
+  const zoomStep = (dir: 1 | -1) => zoomTo(dir > 0 ? (ZOOMS.find((v) => v > zoom + 0.01) ?? 8) : ([...ZOOMS].reverse().find((v) => v < zoom - 0.01) ?? 1));
+  useLayoutEffect(() => {
+    const a = anchor.current, sc = scroller.current, img = ref.current;
+    if (!a || !sc || !img) return;
+    anchor.current = null;
+    sc.scrollLeft = a.fx * img.offsetWidth - a.cx;
+    sc.scrollTop = a.fy * img.offsetHeight - a.cy;
+  }, [zoom]);
+  const zoomRef = useRef(zoomTo);
+  zoomRef.current = zoomTo;
+  const zoomVal = useRef(zoom);
+  zoomVal.current = zoom;
+  useEffect(() => {
+    const sc = scroller.current;
+    if (!sc) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return; // molette seule = défilement normal
+      e.preventDefault();
+      zoomRef.current(zoomVal.current * Math.exp(-e.deltaY * 0.004), e.clientX, e.clientY);
+    };
+    sc.addEventListener('wheel', onWheel, { passive: false });
+    return () => sc.removeEventListener('wheel', onWheel);
+  }, [q.media?.src]);
   const pickMap = (src: string) => { setQ((x) => ({ ...x, media: { kind: 'image', src }, zone: undefined, zones: [] })); setSel(-1); setBank(false); };
   const bankModal = bank && <MapBankModal onPick={pickMap} onClose={() => setBank(false)} />;
   const applyCrop = (src: string, c: CropRect) => {
@@ -379,38 +420,53 @@ function PinEditor({ q, setQ, upload }: { q: Question; setQ: SetQ; upload: () =>
   const add = (z: Zone) => { setZones((zs) => [...zs, z]); setSel(zones.length); };
   const replaceLast = (z: Zone) => setZones((zs) => [...zs.slice(0, -1), z]);
   const closePoly = (pts: [number, number][]) => {
-    if (pts.length >= 3 && polyArea(pts) > 0.0003) add({ shape: 'poly', x: 0, y: 0, r: 0, pts: pts.map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)] as [number, number]), ar });
+    if (pts.length >= 3 && polyArea(pts) > 0.000002) add({ shape: 'poly', x: 0, y: 0, r: 0, pts: pts.map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)] as [number, number]), ar });
     setDraft([]);
   };
 
   const down = (e: React.PointerEvent) => {
+    if (tool === 'pan' || e.button === 1) {
+      const sc = scroller.current!;
+      e.preventDefault();
+      ref.current!.setPointerCapture(e.pointerId);
+      pan.current = { x: e.clientX, y: e.clientY, sl: sc.scrollLeft, st: sc.scrollTop };
+      return;
+    }
     const [x, y] = rel(e);
     if (tool === 'poly') {
-      if (draft.length >= 3 && Math.hypot(x - draft[0][0], (y - draft[0][1]) * ar) < 0.03) closePoly(draft);
+      if (draft.length >= 3 && Math.hypot(x - draft[0][0], (y - draft[0][1]) * ar) < 0.03 / zoom) closePoly(draft);
       else setDraft((d) => [...d, [x, y]]);
       return;
     }
     ref.current!.setPointerCapture(e.pointerId);
     drag.current = { x, y, moved: false };
     if (tool === 'free') setDraft([[x, y]]);
-    if (tool === 'circle') add({ shape: 'circle', x, y, r: 0.06, ar });
+    if (tool === 'circle') add({ shape: 'circle', x, y, r: +(0.06 / zoom).toFixed(4), ar });
     if (tool === 'rect') add({ shape: 'rect', x, y, r: 0, w: 0, h: 0, ar });
   };
   const move = (e: React.PointerEvent) => {
+    const pn = pan.current;
+    if (pn) {
+      const sc = scroller.current!;
+      sc.scrollLeft = pn.sl - (e.clientX - pn.x);
+      sc.scrollTop = pn.st - (e.clientY - pn.y);
+      return;
+    }
     const d = drag.current;
     if (!d) return;
     const [x, y] = rel(e);
-    if (Math.hypot(x - d.x, y - d.y) > 0.01) d.moved = true;
+    if (Math.hypot(x - d.x, y - d.y) > 0.01 / zoom) d.moved = true;
     if (tool === 'free') setDraft((p) => [...p, [x, y]]);
-    if (tool === 'circle' && d.moved) replaceLast({ shape: 'circle', x: d.x, y: d.y, r: Math.max(0.01, Math.hypot(x - d.x, (y - d.y) * ar)), ar });
+    if (tool === 'circle' && d.moved) replaceLast({ shape: 'circle', x: d.x, y: d.y, r: Math.max(0.002, Math.hypot(x - d.x, (y - d.y) * ar)), ar });
     if (tool === 'rect') replaceLast({ shape: 'rect', x: (x + d.x) / 2, y: (y + d.y) / 2, r: 0, w: Math.abs(x - d.x), h: Math.abs(y - d.y), ar });
   };
   const up = () => {
+    pan.current = null;
     const d = drag.current;
     drag.current = null;
     if (!d) return;
-    if (tool === 'free') closePoly(simplify(draft));
-    if (tool === 'rect' && !d.moved) replaceLast({ shape: 'rect', x: d.x, y: d.y, r: 0, w: 0.15, h: 0.15 / ar, ar });
+    if (tool === 'free') closePoly(simplify(draft, 0.012 / zoom));
+    if (tool === 'rect' && !d.moved) replaceLast({ shape: 'rect', x: d.x, y: d.y, r: 0, w: +(0.15 / zoom).toFixed(4), h: +(0.15 / zoom / ar).toFixed(4), ar });
   };
 
   if (!q.media || q.media.kind !== 'image') {
@@ -420,13 +476,20 @@ function PinEditor({ q, setQ, upload }: { q: Question; setQ: SetQ; upload: () =>
   return (
     <div className="col">
       <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-        {ZONE_TOOLS.map((t) => (
+        {ZONE_TOOLS.filter((t) => t.id !== 'pan' || zoom > 1).map((t) => (
           <button key={t.id} className={`btn btn-sm ${tool === t.id ? 'btn-primary' : ''}`} onClick={() => { setTool(t.id); setDraft([]); }}>{t.label}</button>
         ))}
       </div>
       <div className="small muted">{ZONE_TOOLS.find((t) => t.id === tool)!.help} Tu peux tracer plusieurs zones : un point dans n’importe laquelle compte juste.</div>
+      <div className="row" style={{ gap: 6, alignSelf: 'center' }}>
+        <button className="btn btn-sm" onClick={() => zoomStep(-1)} disabled={zoom <= 1} title="Dézoomer">🔍−</button>
+        <button className="btn btn-sm btn-ghost" onClick={() => zoomTo(1)} disabled={zoom <= 1} title="Revenir à l’image entière" style={{ minWidth: 64 }}>{Math.round(zoom * 100)} %</button>
+        <button className="btn btn-sm" onClick={() => zoomStep(1)} disabled={zoom >= 8} title="Zoomer">🔍+</button>
+        <span className="small muted">{zoom > 1 ? 'Ctrl + molette pour zoomer, ✋ Déplacer (ou molette) pour bouger.' : 'Zoome pour tracer plus précisément (ou Ctrl + molette).'}</span>
+      </div>
+      <div ref={scroller} className="pin-zoom" style={{ maxWidth: 700, width: '100%', alignSelf: 'center', overflow: zoom > 1 ? 'auto' : 'hidden', maxHeight: zoom > 1 ? '70vh' : undefined, borderRadius: 12, overflowAnchor: 'none' }}>
       <div className="pin-img" ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        style={{ maxWidth: 700, alignSelf: 'center', cursor: 'crosshair' }}>
+        style={{ width: `${zoom * 100}%`, cursor: tool === 'pan' ? (pan.current ? 'grabbing' : 'grab') : 'crosshair' }}>
         <img src={q.media.src} alt="" draggable={false}
           onLoad={(e) => {
             const im = e.currentTarget; const a = im.naturalHeight / im.naturalWidth;
@@ -434,7 +497,8 @@ function PinEditor({ q, setQ, upload }: { q: Question; setQ: SetQ; upload: () =>
             setAr(a);
             if (zones.some((z) => Math.abs((z.ar ?? 0) - a) > 0.01)) setZones((zs) => zs.map((z) => ({ ...z, ar: a })));
           }} />
-        <ZoneShapes zones={zones} ar={ar} selected={sel} draft={draft} />
+        <ZoneShapes zones={zones} ar={ar} selected={sel} draft={draft} halo={q.pinZeroAt} zoom={zoom} />
+      </div>
       </div>
       {tool === 'poly' && draft.length > 0 && (
         <div className="row">
@@ -453,10 +517,26 @@ function PinEditor({ q, setQ, upload }: { q: Question; setQ: SetQ; upload: () =>
         ))}
         {zones.length === 0 && <span className="small muted">Aucune zone : trace la bonne réponse sur l’image.</span>}
       </div>
+      <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <label className="field" style={{ width: 300 }}>Points
+          <select className="select" value={q.pinZeroAt ? 'prog' : 'exact'} onChange={(e) => setQ((x) => ({ ...x, pinZeroAt: e.target.value === 'prog' ? 0.2 : undefined }))}>
+            <option value="exact">Tout ou rien : il faut toucher la zone</option>
+            <option value="prog">Progressif : plus on est proche, plus on gagne</option>
+          </select>
+        </label>
+        {!!q.pinZeroAt && (
+          <label className="field" style={{ width: 260 }}>0 point à partir de
+            <select className="select" value={q.pinZeroAt} onChange={(e) => setQ((x) => ({ ...x, pinZeroAt: Number(e.target.value) }))}>
+              {PIN_ZERO_AT.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+        )}
+        <div className="small muted grow" style={{ minWidth: 200 }}>{q.pinZeroAt ? 'Dans la zone : tous les points. En dehors, les points baissent avec la distance (bande claire autour de la zone sur l’image).' : 'Dans la zone : tous les points. En dehors : 0.'}</div>
+      </div>
       <div className="row">
         {cur && (cur.shape ?? 'circle') === 'circle' && (
           <label className="field grow">Taille du cercle {sel + 1}
-            <input type="range" min={0.01} max={0.5} step={0.005} value={cur.r} onChange={(e) => { const r = Number(e.target.value); setZones((zs) => zs.map((z, k) => (k === sel ? { ...z, r } : z))); }} />
+            <input type="range" min={0.002} max={0.5} step={0.001} value={cur.r} onChange={(e) => { const r = Number(e.target.value); setZones((zs) => zs.map((z, k) => (k === sel ? { ...z, r } : z))); }} />
           </label>
         )}
         <span className="spacer" />

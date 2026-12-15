@@ -71,6 +71,20 @@ describe('grade', () => {
     expect(grade(q, { x: 0.5, y: 0.68 })).toBe(1); // 0.18 * 0.5 = 0.09 < 0.1
     expect(grade(q, { x: 0.5, y: 0.75 })).toBe(0);
   });
+  it('point sur image progressif : plus on est proche, plus on gagne', () => {
+    const q = base({ type: 'pin', pinZeroAt: 0.2, zones: [
+      { x: 0.5, y: 0.5, r: 0.1, ar: 1 },
+      { shape: 'rect', x: 0.1, y: 0.1, r: 0, w: 0.1, h: 0.1, ar: 1 },
+      { shape: 'poly', x: 0, y: 0, r: 0, ar: 1, pts: [[0.7, 0.9], [0.9, 0.9], [0.9, 0.7]] },
+    ] });
+    expect(grade(q, { x: 0.55, y: 0.5 })).toBe(1); // dedans
+    expect(grade(q, { x: 0.5, y: 0.7 })).toBe(0.5); // à 0,1 du bord du cercle
+    expect(grade(q, { x: 0.25, y: 0.1 })).toBe(0.5); // à 0,1 du bord droit du rectangle
+    expect(grade(q, { x: 0.95, y: 0.85 })).toBe(0.75); // à 0,05 du côté droit du triangle
+    expect(grade(q, { x: 0.95, y: 0.95 })).toBe(0.65); // coin : 0,05 × √2
+    expect(grade(q, { x: 0.5, y: 0.95 })).toBe(0);
+    expect(grade({ ...q, pinZeroAt: 0 }, { x: 0.5, y: 0.7 })).toBe(0); // tout ou rien
+  });
   it('point sur image : rectangle, forme libre, plusieurs zones', () => {
     const q = base({ type: 'pin', zones: [
       { shape: 'rect', x: 0.2, y: 0.2, r: 0, w: 0.2, h: 0.1 },

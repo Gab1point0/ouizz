@@ -78,6 +78,8 @@ export interface Question {
   zone?: Zone;
   /** plusieurs zones correctes (prioritaire sur zone) */
   zones?: Zone[];
+  /** Notation progressive : 0 point à cette distance de la zone (fraction de la largeur de l'image) ; absent ou 0 = tout ou rien. */
+  pinZeroAt?: number;
   // match
   pairs?: Pair[];
   // categorize

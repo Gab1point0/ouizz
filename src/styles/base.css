@@ -171,6 +171,7 @@ label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .pin-zone { position: absolute; border-radius: 50%; border: 3px dashed #20b486; background: rgba(32,180,134,.25); translate: -50% -50%; pointer-events: none; }
 .zone-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
 .zone-shape { fill: rgba(32,180,134,.28); stroke: #20b486; stroke-width: 3; stroke-dasharray: 8 5; stroke-linejoin: round; }
+.zone-halo { fill: rgba(32,180,134,.16); stroke: rgba(32,180,134,.16); stroke-linejoin: round; }
 .zone-shape.sel { stroke: #ffb300; fill: rgba(255,179,0,.25); }
 .zone-draft { fill: rgba(255,179,0,.15); stroke: #ffb300; stroke-width: 3; stroke-linejoin: round; }
 .zone-vertex { fill: #fff; stroke: #ffb300; stroke-width: .5; }
