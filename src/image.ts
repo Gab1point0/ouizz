@@ -39,6 +39,15 @@ export async function fileToDataUrl(file: File, maxDim = 1280): Promise<string> 
   return out;
 }
 
+/** Lien collé par l'animateur -> lien direct vers l'image. Une page Giphy (giphy.com/gifs/nom-ID)
+ *  devient le GIF lui-même (media.giphy.com/media/ID/giphy.gif) ; les autres liens restent tels quels. */
+export function imageLink(url: string): string {
+  const u = url.trim();
+  const m = u.match(/^(?:https?:\/\/)?(?:www\.)?giphy\.com\/(?:gifs|stickers|embed)\/(?:[^/?#]*-)?([A-Za-z0-9]+)\/?(?:[?#].*)?$/i);
+  if (m) return `https://media.giphy.com/media/${m[1]}/giphy.gif`;
+  return /^https?:\/\//i.test(u) || u.startsWith('data:') ? u : `https://${u}`;
+}
+
 /** Image du site (ex. carte SVG de la banque) -> data URL JPEG, comme une image importée. */
 export async function urlToDataUrl(url: string, maxDim = 1600, quality = 0.88): Promise<string> {
   return draw(await loadImage(url), maxDim, quality);

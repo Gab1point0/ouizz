@@ -9,7 +9,7 @@ import { plain } from '../components/Rich';
 import { hasVoice, speak, SPEECH_LANGS, stopSpeaking } from '../speech';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { answerColor, go, MediaView, Modal } from '../components/common';
-import { fileToDataUrl, shrinkDataUrl, urlToDataUrl } from '../image';
+import { fileToDataUrl, imageLink, shrinkDataUrl, urlToDataUrl } from '../image';
 import { changeType, newQuestion, QT, QTYPES, questionProblems } from '../qtypes';
 import { getQuiz, saveQuiz } from '../storage';
 import { themeStyle } from '../themes';
@@ -234,7 +234,7 @@ function MediaEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
     const u = url.trim();
     if (!u) return;
     const isVideo = /youtu\.?be|\.mp4|\.webm/i.test(u);
-    set({ kind: isVideo ? 'video' : 'image', src: u });
+    set({ kind: isVideo ? 'video' : 'image', src: isVideo ? u : imageLink(u) });
     setUrl('');
   };
   if (q.type === 'pin') return <PinEditor q={q} setQ={setQ} upload={upload} />;
@@ -298,8 +298,8 @@ function RevealImageEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
       ) : (
         <div className="row">
           <button className="btn" onClick={upload}>🖼 Choisir une image</button>
-          <input className="input" style={{ width: 260 }} placeholder="…ou coller un lien d’image" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) { set(url.trim()); setUrl(''); } }} />
-          <button className="btn" onClick={() => { set(url.trim()); setUrl(''); }} disabled={!url.trim()}>OK</button>
+          <input className="input" style={{ width: 260 }} placeholder="…ou coller un lien d’image" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) { set(imageLink(url)); setUrl(''); } }} />
+          <button className="btn" onClick={() => { set(imageLink(url)); setUrl(''); }} disabled={!url.trim()}>OK</button>
           <span className="small muted">ou Ctrl+V ici</span>
         </div>
       )}
@@ -769,12 +769,30 @@ function TypeEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
   }
 }
 
+/** Image (ou GIF) d'une réponse dans l'éditeur ; prévient si le lien n'est pas une image. */
+function AnswerImage({ src }: { src: string }) {
+  const [bad, setBad] = useState(false);
+  useEffect(() => setBad(false), [src]);
+  if (bad) return <div className="small" style={{ background: 'rgba(0,0,0,.25)', borderRadius: 8, padding: '6px 8px' }}>⚠ Ce lien n’affiche pas d’image. Fais un clic droit sur le GIF → « Copier l’adresse de l’image », puis recolle-le.</div>;
+  return <img src={src} alt="" onError={() => setBad(true)} style={{ width: '100%', maxHeight: 120, objectFit: 'contain' }} />;
+}
+
 function ChoiceEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
   const answers = q.answers ?? [];
   const [cropId, setCropId] = useState<string | null>(null);
   const cropA = answers.find((a) => a.id === cropId);
   const set = (v: typeof answers) => setQ((x) => ({ ...x, answers: v }));
   const toggleCorrect = (id: string) => set(answers.map((a) => (a.id === id ? { ...a, correct: !a.correct } : q.multi ? a : { ...a, correct: false })));
+  // lien d'un GIF / d'une image pour une réponse (gardé tel quel : un GIF reste animé, sur le grand écran comme sur les téléphones)
+  const [linkId, setLinkId] = useState<string | null>(null);
+  const [link, setLink] = useState('');
+  const setLinkImage = (id: string) => {
+    if (!link.trim()) return;
+    const src = imageLink(link);
+    set(answers.map((x) => (x.id === id ? { ...x, image: src } : x)));
+    setLinkId(null);
+    setLink('');
+  };
   return (
     <>
       <Sortable items={answers} onChange={set} withHandle className="ed-ans" render={(a, i, h) => (
@@ -784,7 +802,14 @@ function ChoiceEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
               <TileLabel i={i} />
               <input type="text" value={a.text} placeholder={`Réponse ${i + 1}${i >= 2 ? ' (facultatif)' : ''}`} onChange={(e) => set(answers.map((x) => (x.id === a.id ? { ...x, text: e.target.value } : x)))} />
             </div>
-            {a.image && <img src={a.image} alt="" style={{ width: '100%', maxHeight: 120, objectFit: 'contain' }} />}
+            {a.image && <AnswerImage src={a.image} />}
+            {linkId === a.id && !a.image && (
+              <div className="row" style={{ flexWrap: 'nowrap', gap: 6 }}>
+                <input type="text" autoFocus className="ans-link" value={link} placeholder="Colle le lien d’un GIF ou d’une image" onChange={(e) => setLink(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') setLinkImage(a.id); if (e.key === 'Escape') setLinkId(null); }} />
+                <button className="btn btn-sm" style={{ background: '#fff', color: '#333', border: 'none' }} disabled={!link.trim()} onClick={() => setLinkImage(a.id)}>OK</button>
+              </div>
+            )}
             <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
               {q.type === 'choice' && (
                 <button className="btn btn-sm" title="Bonne réponse ?" onClick={() => toggleCorrect(a.id)} style={{ background: a.correct ? '#fff' : 'rgba(255,255,255,.22)', color: a.correct ? '#20b486' : '#fff', border: 'none', marginRight: 'auto' }}>{a.correct ? '✔ Bonne réponse' : 'Fausse'}</button>
@@ -794,7 +819,8 @@ function ChoiceEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
                 const f = await pickFile('image/*');
                 if (f) { const src = await fileToDataUrl(f, 600); set(answers.map((x) => (x.id === a.id ? { ...x, image: src } : x))); }
               }}>{a.image ? 'Retirer l’image' : '🖼 Image'}</button>
-              {a.image && <button className="btn btn-sm" title="Recadrer l’image" style={{ background: 'rgba(255,255,255,.22)', border: 'none', color: '#fff' }} onClick={() => setCropId(a.id)}>✂</button>}
+              {!a.image && <button className="btn btn-sm" title="Mettre un GIF ou une image à partir d’un lien" style={{ background: linkId === a.id ? '#fff' : 'rgba(255,255,255,.22)', border: 'none', color: linkId === a.id ? '#333' : '#fff' }} onClick={() => { setLinkId(linkId === a.id ? null : a.id); setLink(''); }}>🔗 Lien</button>}
+              {a.image && /^data:image\/(?!gif)/.test(a.image) && <button className="btn btn-sm" title="Recadrer l’image" style={{ background: 'rgba(255,255,255,.22)', border: 'none', color: '#fff' }} onClick={() => setCropId(a.id)}>✂</button>}
               {answers.length > 2 && <button className="btn btn-sm icon-btn" title="Supprimer cette réponse" style={{ background: 'rgba(255,255,255,.22)', border: 'none', color: '#fff' }} onClick={() => set(answers.filter((x) => x.id !== a.id))}>✕</button>}
             </div>
           </div>

@@ -194,6 +194,8 @@ label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .ed-ans .ans { cursor: default; }
 .ed-ans .ans input[type=text] { background: transparent; border: none; color: #fff; font-weight: 700; font-size: 1.05em; outline: none; width: 100%; }
 .ed-ans .ans input::placeholder { color: rgba(255,255,255,.75); }
+.ed-ans .ans input.ans-link { background: rgba(0,0,0,.22); border-radius: 8px; padding: 6px 8px; font-weight: 500; font-size: .85em; color: #fff; }
+.tiles-outline .ed-ans .ans input.ans-link, .tiles-pastel .ed-ans .ans input.ans-link { background: rgba(0,0,0,.08); }
 .ed-line { display: flex; gap: 8px; align-items: center; }
 .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .type-btn { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px; cursor: pointer; text-align: left; font-size: .82em; display: flex; gap: 6px; align-items: center; }
