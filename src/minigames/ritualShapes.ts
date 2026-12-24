@@ -28,6 +28,8 @@ export const SIGILS: Sigil[] = [
   { id: 'triangle', name: 'Le triangle maudit', strokes: [[[50, 8], [94, 86], [6, 86], [50, 8]]] },
   { id: 'lune', name: 'La lune noire', strokes: [arc(46, 50, 42, 42, -62, -298, 36), curve([65.7, 12.9], [[28, 50], [65.7, 87.1]])] },
   { id: 'eclair', name: 'La foudre', strokes: [[[64, 4], [26, 54], [60, 48], [34, 96]]] },
+  // toujours le 4e dessin (demandé par Gabin, vérifié par le test)
+  { id: 'calecon', name: 'Le caleçon hanté', strokes: [[[9, 14], [91, 14], [98, 86], [59, 86], [50, 58], [41, 86], [2, 86], [9, 14]], [[8, 29], [92, 29]], [[50, 29], [50, 58]]] },
   { id: 'etoile', name: 'Le pentagramme', strokes: [star()] },
   { id: 'oeil', name: 'L’œil qui voit tout', strokes: [curve([4, 50], [[50, 2], [96, 50]], [[50, 98], [4, 50]]), ring(50, 50, 14)] },
   { id: 'tombe', name: 'La tombe', strokes: [[[18, 92], [18, 40], ...arc(50, 40, 32, 32, 180, 360), [82, 92], [18, 92]], [[50, 32], [50, 72]], [[36, 46], [64, 46]]] },

@@ -24,6 +24,7 @@ const byHand = (st: Strokes, amp: number, seed = 7): Strokes => {
 const pct = (v: number) => Math.round(v * 100);
 
 describe('rituel : note des dessins', () => {
+  it('le 4e dessin est toujours le caleçon', () => expect(SIGILS[3].id).toBe('calecon'));
   it('le modèle recopié à une autre place et une autre taille vaut 100 %', () => {
     for (const s of SIGILS) expect(compare(byHand(s.strokes, 0), s.strokes).precision, s.id).toBeGreaterThan(0.97);
   });

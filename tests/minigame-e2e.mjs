@@ -162,6 +162,7 @@ try {
         if (await fast.evaluate(() => window.__ritual.st.finaleAt > 0)) break;
         const m = await model(fast);
         await draw(fast, m, 3);
+        if (i === 3) await fast.screenshot({ path: `${OUT}/mg-goast-calecon.png` });
         if (i === 4) await fast.screenshot({ path: `${OUT}/mg-goast-telephone.png` });
         await go(fast);
         if (i === 5) { await sleep(150); await fast.screenshot({ path: `${OUT}/mg-goast-valide.png` }); }
