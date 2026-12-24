@@ -13,6 +13,7 @@ import { AnikiJunior } from './AnikiJunior';
 import { RocketBuilder } from './RocketBuilder';
 import { RollGame } from './RollGame';
 import { GranitGame } from './GranitGame';
+import { RitualGame } from './RitualGame';
 
 export interface MinigameProps {
   /** heure (Date.now) de fin de la question : le jeu s'arrête juste avant et envoie le score */
@@ -91,6 +92,11 @@ export const MINIGAMES: MinigameDef[] = [
     id: 'granit', name: 'Creuse un granit', icon: '💎', unit: 'pts', time: 90, Component: GranitGame,
     pitch: 'Une roche de granit en 3D : fais-la tourner au doigt et tape dessus pour la casser couche par couche jusqu’au cœur, un diamant bleu clair. Taper sur le diamant = −1 vie (3 vies). Le premier à dégager entièrement son diamant gagne.',
     howTo: 'Tapez la roche pour la creuser, glissez pour la tourner. Ne touchez pas le diamant bleu (3 vies) ! Le premier à tout dégager gagne.',
+  },
+  {
+    id: 'goast', name: 'Invoque le GOAST', icon: '👻', unit: 'pts', time: 67, Component: RitualGame,
+    pitch: 'Un rituel dans une crypte : recopie au doigt les symboles maudits qui apparaissent un par un sur le parchemin. Plus c’est précis, plus ça rapporte ; plus tu vas vite, plus tu en fais. À la fin, le GOAST surgit… 1 minute.',
+    howTo: 'Recopiez le symbole du parchemin dans le cercle, puis « Invoquer ! ». Soyez précis ET rapides : le GOAST arrive…',
   },
 ];
 

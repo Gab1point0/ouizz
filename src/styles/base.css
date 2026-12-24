@@ -487,6 +487,12 @@ table.results th, table.results td { padding: 6px 8px; border-bottom: 1px solid 
 .granit-lives .lost { filter: grayscale(1); opacity: .3; }
 .granit-pct { font-size: 1.2em; white-space: nowrap; }
 
+/* Invoque le GOAST (sur un petit téléphone, la crypte rétrécit pour que les boutons restent visibles) */
+.mg-ritual .mg-runner-area { width: 100%; max-width: max(230px, calc((100dvh - 262px) * 360 / 440)); margin: 0 auto; }
+.ritual-btns { display: grid; grid-template-columns: 1fr 1.8fr; gap: 10px; }
+.ritual-btns .ritual-go { background: linear-gradient(#7a2bd0, #4a1290); color: #fff; border-color: #a45cff; }
+.ritual-btns .mg-btn:disabled { opacity: .45; }
+
 /* Dating Sim : la daronne */
 .ds-mom-zone { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(60,0,20,.35); touch-action: none; cursor: pointer; }
 .ds-mom-zone.gone { pointer-events: none; background: none; }

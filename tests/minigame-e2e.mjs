@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 
 const BASE = (process.argv[2] || 'http://localhost:5200/').replace(/#.*$/, '');
-const ALL = { '67': [12, '67 Challenge'], maxime: [14, 'Maxime pendant l’ellipse'], dating: [14, 'Clint’s Dating Sim'], flap: [14, 'Flap Emile'], calcul: [30, 'Calcul mental'], belos: [14, 'Belos vs Spiders'], granit: [90, 'Creuse un granit'] };
+const ALL = { '67': [12, '67 Challenge'], maxime: [14, 'Maxime pendant l’ellipse'], dating: [14, 'Clint’s Dating Sim'], flap: [14, 'Flap Emile'], calcul: [30, 'Calcul mental'], belos: [14, 'Belos vs Spiders'], granit: [90, 'Creuse un granit'], goast: [40, 'Invoque le GOAST'] };
 const IDS = process.argv[3] ? process.argv[3].split(',') : Object.keys(ALL);
 const OUT = '.tmp/shots';
 fs.mkdirSync(OUT, { recursive: true });
@@ -59,7 +59,7 @@ try {
     await wf(host, () => document.querySelector('.app')?.dataset.phase === 'question');
     const [fast, slow] = players;
     await fast.bringToFront();
-    await wf(fast, (id) => !!document.querySelector(id === '67' ? '.mg-hand' : (id === 'maxime' || id === 'flap' || id === 'belos') ? '.mg-runner canvas' : id === 'calcul' ? '.mc-pad' : id === 'granit' ? '.mg-granit canvas' : '.ds-field'), 10000, id);
+    await wf(fast, (id) => !!document.querySelector(id === '67' ? '.mg-hand' : (id === 'maxime' || id === 'flap' || id === 'belos') ? '.mg-runner canvas' : id === 'calcul' ? '.mc-pad' : id === 'granit' ? '.mg-granit canvas' : id === 'goast' ? '.mg-ritual canvas' : '.ds-field'), 10000, id);
     await sleep(5200); // compte à rebours (5 s)
     if (id === '67') {
       // le joueur rapide tape 40 fois en alternant, le lent 10 fois
@@ -127,6 +127,55 @@ try {
       check(end.over === 'win' && end.lives === 3, `granit : roche entièrement creusée sans toucher le diamant (${taps} touches) ${JSON.stringify(end)}`);
       await sleep(600);
       await fast.screenshot({ path: `${OUT}/mg-granit-gagne.png` });
+    } else if (id === 'goast') {
+      // vrai tracé à la souris : le rapide recopie les symboles (en tremblant un peu), le lent gribouille puis en réussit un
+      const draw = async (p, strokes, amp) => {
+        const b = await (await p.$('.mg-ritual canvas')).boundingBox(), k = b.width / 360;
+        let n = 0;
+        const X = ([x, y]) => [b.x + (80 + x * 2 + Math.sin(n / 5) * amp) * k, b.y + (182 + y * 2 + Math.cos(n / 6) * amp) * k];
+        for (const s of strokes) {
+          await p.mouse.move(...X(s[0])); await p.mouse.down();
+          for (let i = 1; i < s.length; i++) for (let j = 1; j <= 4; j++) { n++; await p.mouse.move(...X([s[i - 1][0] + (s[i][0] - s[i - 1][0]) * j / 4, s[i - 1][1] + (s[i][1] - s[i - 1][1]) * j / 4])); }
+          await p.mouse.up();
+        }
+      };
+      const go = async (p) => { const b = await (await p.$('.ritual-go')).boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+      const model = (p) => p.evaluate(() => { const r = window.__ritual; return r.sigils[r.st.index % r.sigils.length].strokes; });
+      const info = (p) => p.evaluate(() => { const { index, tries, done, score, sum } = window.__ritual.st; return { index, tries, done, score, sum }; });
+      await fast.screenshot({ path: `${OUT}/mg-goast-debut.png` });
+      await slow.setViewport({ width: 375, height: 600, isMobile: true, hasTouch: true }); // petit téléphone
+      await slow.bringToFront();
+      await sleep(300);
+      check(await slow.evaluate(() => document.querySelector('.ritual-go').getBoundingClientRect().bottom <= innerHeight), 'goast : boutons visibles sur un petit téléphone');
+      const junk = [Array.from({ length: 30 }, (_, i) => [i % 2 ? 95 : 5, i * 3])];
+      await draw(slow, junk, 0); await go(slow);
+      const s1 = await info(slow);
+      check(s1.done === 0 && s1.index === 0 && s1.tries === 1, `goast : gribouillis refusé ${JSON.stringify(s1)}`);
+      await sleep(150); await slow.screenshot({ path: `${OUT}/mg-goast-rate.png` });
+      await draw(slow, junk, 0); await go(slow);
+      check((await info(slow)).index === 1, 'goast : au 2e échec, symbole suivant');
+      await draw(slow, await model(slow), 9); await go(slow);
+      const s2 = await info(slow);
+      check(s2.done === 1 && s2.score > 0, `goast : un dessin bancal rapporte un peu ${JSON.stringify(s2)}`);
+      await fast.bringToFront();
+      for (let i = 0; i < 40; i++) {
+        if (await fast.evaluate(() => window.__ritual.st.finaleAt > 0)) break;
+        const m = await model(fast);
+        await draw(fast, m, 3);
+        if (i === 4) await fast.screenshot({ path: `${OUT}/mg-goast-telephone.png` });
+        await go(fast);
+        if (i === 5) { await sleep(150); await fast.screenshot({ path: `${OUT}/mg-goast-valide.png` }); }
+        if (i === 12) await fast.screenshot({ path: `${OUT}/mg-goast-avance.png` });
+        if (i === 15) await fast.screenshot({ path: `${OUT}/mg-goast-tous.png` });
+        await sleep(150);
+      }
+      const f = await info(fast);
+      check(f.done >= 6 && f.sum / f.done > 0.8, `goast : dessins soignés bien notés ${JSON.stringify(f)}`);
+      await fast.waitForFunction(() => window.__ritual.st.finaleAt && Date.now() - window.__ritual.st.finaleAt > 1700, { polling: 30, timeout: 40000 });
+      await fast.screenshot({ path: `${OUT}/mg-goast-final.png` });
+      await slow.bringToFront();
+      await sleep(250);
+      await slow.screenshot({ path: `${OUT}/mg-goast-final-petit.png` });
     } else if (id === 'calcul') {
       // le rapide tape 67 dix fois (avec une erreur au début), le lent ne fait que 3 calculs
       for (const [p, n] of [[fast, 10], [slow, 3]]) {
