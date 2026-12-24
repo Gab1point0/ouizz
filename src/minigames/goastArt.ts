@@ -173,6 +173,12 @@ export function drawGoast(c: C, x: number, y: number, s: number, alpha: number, 
     for (let i = -4; i <= 4; i++) { const px = i * 4.6; c.beginPath(); c.moveTo(px - 2.6, 20 - h - 1); c.lineTo(px + 2.6, 20 - h - 1); c.lineTo(px, 20 - h * 0.35); c.fill(); c.beginPath(); c.moveTo(px - 2.6, 21 + h); c.lineTo(px + 2.6, 21 + h); c.lineTo(px, 20 + h * 0.45); c.fill(); }
     c.restore();
   }
+  // nez rond jaune (dessiné après la bouche : il reste visible quand elle s'ouvre)
+  const ny = 9 - scare * 5;
+  const ng = c.createRadialGradient(-2, ny - 2.5, 1, 0, ny, 7);
+  ng.addColorStop(0, '#fff3a0'); ng.addColorStop(0.45, '#ffd21f'); ng.addColorStop(1, '#e0a106');
+  c.fillStyle = ng; c.strokeStyle = LINE; c.lineWidth = 1.8;
+  c.beginPath(); c.arc(0, ny, 6.5, 0, TAU); c.fill(); c.stroke();
   // écharpe rayée en lambeaux
   c.save();
   c.beginPath(); c.moveTo(-30, 30); c.quadraticCurveTo(0, 47, 30, 30); c.lineTo(32, 39); c.quadraticCurveTo(0, 58, -32, 39); c.closePath();
