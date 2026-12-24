@@ -1,5 +1,5 @@
 // Dessins et sons du rituel « Invoque le GOAST » : le GOAST, la crypte, les bougies.
-// Le GOAST est un personnage original : un petit fantôme d'écolier maudit (mèche, écharpe, cartable, vieux doudou).
+// Le GOAST est un personnage original : un petit fantôme d'écolier maudit (mèche, nez jaune, salopette bleue, cartable, vieux doudou).
 import { isSoundEnabled } from '../sfx';
 import type { Strokes } from './ritualShapes';
 
@@ -117,8 +117,24 @@ export function drawGoast(c: C, x: number, y: number, s: number, alpha: number, 
   for (let i = 0; i < 6; i++) { const x0 = -38 + i * 12.7; c.lineTo(x0 + 6.3, (i % 2 ? 90 : 84) + wave(i)); c.lineTo(x0 + 12.7, 105 + wave(i + 1) + (i % 2) * 6); }
   c.quadraticCurveTo(40, 66, 24, 28); c.closePath(); c.fill();
   c.strokeStyle = 'rgba(27,42,58,.45)'; c.stroke();
-  // bretelles
-  c.strokeStyle = '#7d3147'; c.lineWidth = 5; c.beginPath(); c.moveTo(-19, 36); c.lineTo(-22, 68); c.moveTo(19, 36); c.lineTo(22, 68); c.stroke();
+  // salopette bleue : bas en lambeaux, bavette, bretelles à boutons jaunes, poche
+  const jean = c.createLinearGradient(0, 40, 0, 100);
+  jean.addColorStop(0, '#3f7fe0'); jean.addColorStop(0.7, '#2a5fc0'); jean.addColorStop(1, 'rgba(42,95,192,.55)');
+  c.strokeStyle = LINE; c.lineWidth = 2; c.fillStyle = jean;
+  // deux jambes séparées, déchirées en bas
+  c.beginPath(); c.moveTo(-34, 66); c.quadraticCurveTo(-39, 82, -40, 99 + wave(0));
+  c.lineTo(-33, 91 + wave(1)); c.lineTo(-26, 101 + wave(2)); c.lineTo(-18, 92 + wave(3)); c.lineTo(-9, 100 + wave(1)); c.quadraticCurveTo(-7, 88, 0, 81);
+  c.quadraticCurveTo(7, 88, 9, 101 + wave(2)); c.lineTo(17, 92 + wave(4)); c.lineTo(26, 100 + wave(5)); c.lineTo(32, 91 + wave(3)); c.lineTo(40, 99 + wave(4));
+  c.quadraticCurveTo(39, 82, 34, 66); c.quadraticCurveTo(0, 73, -34, 66); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(0, 72); c.lineTo(0, 81); c.stroke();
+  c.beginPath(); c.moveTo(-17, 50); c.lineTo(17, 50); c.lineTo(20, 70); c.quadraticCurveTo(0, 73, -20, 70); c.closePath(); c.fill(); c.stroke();
+  for (const e of [-1, 1]) {
+    c.strokeStyle = LINE; c.lineWidth = 8.5; c.beginPath(); c.moveTo(e * 21, 34); c.lineTo(e * 14, 52); c.stroke();
+    c.strokeStyle = '#3f7fe0'; c.lineWidth = 5; c.stroke();
+    c.strokeStyle = LINE; c.lineWidth = 1.2; c.fillStyle = '#ffd21f'; c.beginPath(); c.arc(e * 13.5, 53, 3, 0, TAU); c.fill(); c.stroke();
+  }
+  c.strokeStyle = 'rgba(200,225,255,.7)'; c.lineWidth = 1.2; c.setLineDash([3, 2.5]);
+  c.beginPath(); c.moveTo(-8, 57); c.lineTo(-7, 66); c.quadraticCurveTo(0, 69, 7, 66); c.lineTo(8, 57); c.closePath(); c.stroke(); c.setLineDash([]);
   // bras gauche levé, bras droit qui traîne le doudou
   c.fillStyle = '#cfeceb'; c.strokeStyle = LINE; c.lineWidth = 2;
   const up = scare * 26;
@@ -179,13 +195,6 @@ export function drawGoast(c: C, x: number, y: number, s: number, alpha: number, 
   ng.addColorStop(0, '#fff3a0'); ng.addColorStop(0.45, '#ffd21f'); ng.addColorStop(1, '#e0a106');
   c.fillStyle = ng; c.strokeStyle = LINE; c.lineWidth = 1.8;
   c.beginPath(); c.arc(0, ny, 6.5, 0, TAU); c.fill(); c.stroke();
-  // écharpe rayée en lambeaux
-  c.save();
-  c.beginPath(); c.moveTo(-30, 30); c.quadraticCurveTo(0, 47, 30, 30); c.lineTo(32, 39); c.quadraticCurveTo(0, 58, -32, 39); c.closePath();
-  c.moveTo(-20, 44); c.lineTo(-8, 48); c.lineTo(-12 + wave(4), 80); c.lineTo(-16 + wave(4), 73); c.lineTo(-20 + wave(4), 82); c.lineTo(-26 + wave(4), 74); c.closePath();
-  c.fillStyle = '#a11f3a'; c.fill(); c.clip();
-  c.fillStyle = '#2a0b18'; for (let i = -4; i < 5; i++) c.fillRect(i * 13, 26, 6, 26); for (let i = 0; i < 4; i++) c.fillRect(-34, 54 + i * 10, 34, 4);
-  c.restore();
   c.restore();
 }
 
