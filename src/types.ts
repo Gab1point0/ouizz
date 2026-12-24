@@ -1,9 +1,11 @@
 // Modèle de données d'un quiz. Un seul type « Question » avec des champs optionnels :
 // changer le type d'une question dans l'éditeur garde ce qui a déjà été saisi.
 
+import type { BBSlide } from './blindbuzz';
+
 export type QType =
   // notées
-  | 'choice' | 'truefalse' | 'type' | 'order' | 'slider' | 'date' | 'pin' | 'match' | 'categorize' | 'blanks' | 'buzzer' | 'minigame'
+  | 'choice' | 'truefalse' | 'type' | 'order' | 'slider' | 'date' | 'pin' | 'match' | 'categorize' | 'blanks' | 'buzzer' | 'minigame' | 'blindbuzz'
   // avis (non notées)
   | 'poll' | 'wordcloud' | 'open' | 'scale' | 'ranking' | 'points100' | 'draw' | 'brainstorm'
   // contenu
@@ -103,6 +105,8 @@ export interface Question {
   body?: string;
   // minigame : identifiant du mini-jeu (voir src/minigames)
   minigame?: string;
+  // blindbuzz : une partie de notre autre site jouée dans la diapo (voir src/blindbuzz.ts)
+  blindbuzz?: BBSlide;
   // buzzer : réponse attendue (visible seulement sur l'écran de l'animateur)
   buzzAnswer?: string;
 }

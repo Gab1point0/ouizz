@@ -508,3 +508,18 @@ table.results th, table.results td { padding: 6px 8px; border-bottom: 1px solid 
 @keyframes ds-mom-in { from { transform: translateY(60%) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ds-mom-hit { 0% { transform: scale(.93) rotate(-3deg); } 60% { transform: scale(1.03) rotate(2deg); } 100% { transform: none; } }
 @keyframes ds-mom-out { 0% { transform: none; } 20% { transform: translateY(-6%) rotate(-6deg); } 100% { transform: translateX(140%) rotate(18deg); opacity: .2; } }
+
+/* ---------- jeux BlindBuzz (cadres) ---------- */
+.bb-frame { flex: 1; width: 100%; min-height: 0; border: 0; display: block; background: #14121f; }
+.bb-late { padding: 10px 16px; background: #ffd23f; color: #1b2433; font-weight: 700; text-align: center; }
+.bb-stage { position: absolute; inset: 0; height: 100vh; display: flex; flex-direction: column; }
+.bb-bar { padding: 6px 14px; background: var(--card); color: var(--fg); }
+.bb-bar .btn-big { font-size: 1em; padding: 8px 16px; }
+.bb-phone { position: fixed; inset: 0; display: flex; flex-direction: column; background: #14121f; }
+.bb-modal { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; background: #14121f; color: #fff; }
+.bb-modal .preview-bar { padding: 8px 14px; }
+.bb-card { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--bg2); }
+.bb-card-emoji { font-size: 2.2em; line-height: 1; }
+.bb-row { display: flex; align-items: center; gap: 14px; font-size: 1.3em; background: var(--card); border-radius: 14px; padding: 10px 16px; }
+.bb-row .rank { width: 40px; font-weight: 900; text-align: center; }
+.bb-gain { color: #20b486; }

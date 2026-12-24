@@ -124,6 +124,11 @@ export const QTYPES: QTypeInfo[] = [
     make: () => ({ minigame: '67', time: 20, title: '67 Challenge' }),
   },
   {
+    type: 'blindbuzz', label: 'Jeu BlindBuzz', icon: '🎵', group: 'jeux', scored: true, time: 0,
+    help: 'Une partie de BlindBuzz dans le quiz : 10 musiques de blind test, un quiz, un jeu de dessin… Le gagnant marque des points ici.',
+    make: () => ({ blindbuzz: { score: 'premier' } }),
+  },
+  {
     type: 'slide', label: 'Diapositive', icon: '🖼️', group: 'contenu', scored: false, time: 0,
     help: 'Un écran d’information (texte, image, vidéo YouTube) entre deux questions.',
     make: () => ({ body: '' }),
@@ -158,6 +163,7 @@ export function changeType(q: Question, type: QType): Question {
 /** Problèmes empêchant de jouer une question (affichés dans l'éditeur). */
 export function questionProblems(q: Question): string[] {
   const p: string[] = [];
+  if (q.type === 'blindbuzz' && !q.blindbuzz?.resume) return ['Choisis le jeu BlindBuzz.'];
   if (!q.title.trim() && q.type !== 'slide') p.push('La question n’a pas d’intitulé.');
   if (q.type === 'slide' && !q.title.trim() && !q.body?.trim() && !q.media) p.push('La diapositive est vide.');
   switch (q.type) {
@@ -212,6 +218,8 @@ export function questionProblems(q: Question): string[] {
 /** Nettoie une question avant la partie (retire les lignes vides). */
 export function cleanQuestion(q: Question): Question {
   const c: Question = { ...q };
+  // le jeu occupe tout l'écran avec ses propres sons : rien d'autre ne doit jouer ni s'afficher (restes d'un autre type)
+  if (c.type === 'blindbuzz') { c.media = c.music = c.speech = c.revealImage = undefined; c.time = 0; }
   if (c.answers) c.answers = c.answers.filter((a) => a.text.trim() || a.image);
   if (c.items) c.items = c.items.filter((a) => a.text.trim());
   if (c.pairs) c.pairs = c.pairs.filter((a) => a.left.trim() && a.right.trim());

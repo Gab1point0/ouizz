@@ -1,6 +1,7 @@
 // Affichage des résultats d'une question sur le grand écran, un rendu par type.
 import { ShrinkTitle } from '../minigames/Title';
 import { minigameOf } from '../minigames';
+import { BBResults } from './BlindBuzz';
 import { Rich } from './Rich';
 import { useMemo } from 'react';
 import { DRAW_PRIZES, type HostGame } from '../game/host';
@@ -34,6 +35,7 @@ export function Results(p: Props) {
     case 'brainstorm': return <Ideas {...p} />;
     case 'buzzer': return <BuzzResult {...p} />;
     case 'minigame': return <MinigameScores {...p} />;
+    case 'blindbuzz': return <BBResults {...p} />;
     default: return null;
   }
 }

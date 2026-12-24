@@ -3,6 +3,7 @@ import { APP_TRACKS, previewSlideMusic, sameMusic, stopSlideMusicPreview } from 
 import { ShrinkTitle } from '../minigames/Title';
 import { MINIGAMES } from '../minigames';
 import { PreviewModal } from '../components/PreviewModal';
+import { BBEditor } from '../components/BlindBuzz';
 import { CropModal, cropPoint, type CropRect } from '../components/CropModal';
 import { Grip, Sortable } from '../components/Sortable';
 import { plain } from '../components/Rich';
@@ -144,10 +145,9 @@ export function EditorPage({ quizId }: { quizId: string }) {
                 <button className="btn btn-sm btn-ghost" title="Mettre la sélection en gras" onMouseDown={(e) => { e.preventDefault(); boldSelection(titleRef.current, (v) => setQ((x) => ({ ...x, title: v }))); }}><b>G</b> Gras</button>
                 <span>Sélectionne des mots puis « Gras », ou écris **comme ceci** (marche aussi dans les réponses et les diapositives).</span>
               </div>
-              <MediaEditor q={q} setQ={setQ} />
-              <SpeechEditor q={q} setQ={setQ} />
+              {q.type !== 'blindbuzz' && <><MediaEditor q={q} setQ={setQ} /><SpeechEditor q={q} setQ={setQ} /></>}
               <TypeEditor q={q} setQ={setQ} />
-              {q.type !== 'slide' && <RevealImageEditor q={q} setQ={setQ} />}
+              {q.type !== 'slide' && q.type !== 'blindbuzz' && <RevealImageEditor q={q} setQ={setQ} />}
               {questionProblems(q).map((p) => <div key={p} className="problems">⚠ {p}</div>)}
             </div>
             <SidePanel q={q} setQ={setQ} onAll={applyLookToAll} onMusic={applyMusic} prevMusic={quiz.questions[sel - 1]?.music} hasNext={sel + 1 < quiz.questions.length} />
@@ -168,7 +168,7 @@ export function EditorPage({ quizId }: { quizId: string }) {
 }
 
 function TypePicker({ onPick, onClose }: { onPick: (t: QType) => void; onClose: () => void }) {
-  const groups: [string, 'quiz' | 'jeux' | 'avis' | 'contenu'][] = [['Questions notées', 'quiz'], ['Mini-jeux (sur le téléphone)', 'jeux'], ['Recueillir des avis', 'avis'], ['Contenu', 'contenu']];
+  const groups: [string, 'quiz' | 'jeux' | 'avis' | 'contenu'][] = [['Questions notées', 'quiz'], ['Jeux', 'jeux'], ['Recueillir des avis', 'avis'], ['Contenu', 'contenu']];
   return (
     <Modal onClose={onClose}>
       <h2>Quel type de question ?</h2>
@@ -639,6 +639,7 @@ function TypeEditor({ q, setQ }: { q: Question; setQ: SetQ }) {
       );
     }
     case 'pin': return null;
+    case 'blindbuzz': return <BBEditor key={q.id} q={q} setQ={setQ} />;
     case 'minigame':
       return (
         <div className="card col">
@@ -879,18 +880,18 @@ function SidePanel({ q, setQ, onAll, onMusic, prevMusic, hasNext }: { q: Questio
       <div className="small muted" style={{ fontWeight: 700 }}>Type de question</div>
       <select className="select" value={q.type} onChange={(e) => setQ((x) => changeType(x, e.target.value as QType))}>
         {(['quiz', 'jeux', 'avis', 'contenu'] as const).map((g) => (
-          <optgroup key={g} label={g === 'quiz' ? 'Questions notées' : g === 'jeux' ? 'Mini-jeux' : g === 'avis' ? 'Avis et dessin' : 'Contenu'}>
+          <optgroup key={g} label={g === 'quiz' ? 'Questions notées' : g === 'jeux' ? 'Jeux' : g === 'avis' ? 'Avis et dessin' : 'Contenu'}>
             {QTYPES.filter((t) => t.group === g).map((t) => <option key={t.type} value={t.type}>{t.icon} {t.label}</option>)}
           </optgroup>
         ))}
       </select>
       <div className="small muted">{info.help}</div>
 
-      <label className="field">Temps limite
+      {q.type !== 'blindbuzz' && <label className="field">Temps limite
         <select className="select" value={q.time} onChange={(e) => setQ((x) => ({ ...x, time: Number(e.target.value) }))}>
           {[0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240].map((t) => <option key={t} value={t}>{t === 0 ? 'Pas de limite' : t < 60 ? `${t} secondes` : `${t / 60} min`}</option>)}
         </select>
-      </label>
+      </label>}
       {info.scored && (
         <label className="field">Points
           <select className="select" value={q.points} onChange={(e) => setQ((x) => ({ ...x, points: Number(e.target.value) as 0 | 1 | 2 }))}>
@@ -915,7 +916,7 @@ function SidePanel({ q, setQ, onAll, onMusic, prevMusic, hasNext }: { q: Questio
         </label>
       )}
       <QuestionLookEditor q={q} setQ={setQ} onAll={onAll} />
-      <MusicEditor q={q} setQ={setQ} onMusic={onMusic} prevMusic={prevMusic} hasNext={hasNext} />
+      {q.type !== 'blindbuzz' && <MusicEditor q={q} setQ={setQ} onMusic={onMusic} prevMusic={prevMusic} hasNext={hasNext} />}
     </div>
   );
 }

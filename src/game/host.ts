@@ -2,9 +2,10 @@
 // Les téléphones ne font qu'afficher l'état reçu et envoyer leurs réponses.
 
 import { minigameFractions, questionTime } from '../minigames';
+import { bbFractions, type BBGame, type BBLine } from '../blindbuzz';
 import { zonesOf } from '../zones';
 import { cleanQuestion, isScored, QT } from '../qtypes';
-import { computePoints, grade } from '../scoring';
+import { BASE_POINTS, computePoints, grade } from '../scoring';
 import type { AnswerPayload, GameSettings, Question, Quiz } from '../types';
 import { normalize, parseBlanks, shuffle, shuffleDifferent, uid } from '../util';
 import { shrinkDataUrl } from '../image';
@@ -62,6 +63,8 @@ export interface HostSnapshot {
   hidden: Record<string, true>;
   /** dessin : top 3 choisi par l'animateur, par question (pid ou null pour chaque place) */
   drawTop?: Record<string, (string | null)[]>;
+  /** jeu BlindBuzz : salle et classement, par question */
+  bb?: Record<string, BBGame>;
   v: number;
   startedAt: number;
   savedAt: number;
@@ -103,7 +106,7 @@ export class HostGame {
   private sendPending = 0;
   private savePending = 0;
   /** aperçu depuis l'éditeur : rien n'est sauvegardé */
-  private preview = false;
+  readonly preview: boolean = false;
   private mediaCache = new Map<string, Promise<string>>();
   private revealPending = 0;
   /** évènements ponctuels pour l'interface (réactions, sons) */
@@ -172,7 +175,7 @@ export class HostGame {
   }
   /** Le joueur qui a donné la bonne réponse (tous les points) le plus vite, après la révélation. Pas pour les mini-jeux. */
   fastestCorrect(q = this.question): { player: HostPlayer; at: number } | null {
-    if (!q || !isScored(q) || q.type === 'minigame' || q.type === 'draw') return null;
+    if (!q || !isScored(q) || q.type === 'minigame' || q.type === 'draw' || q.type === 'blindbuzz') return null;
     let best: { player: HostPlayer; at: number } | null = null;
     for (const [pid, rec] of Object.entries(this.answersFor(q.id))) {
       const p = this.s.players[pid];
@@ -258,7 +261,7 @@ export class HostGame {
     const q = this.question;
     const p = this.s.players[pid];
     if (!q || !p || p.kicked || q.id !== qid || this.s.phase !== 'question' || this.s.pausedLeft !== undefined) return;
-    if (q.type === 'slide' || q.type === 'buzzer') return;
+    if (q.type === 'slide' || q.type === 'buzzer' || q.type === 'blindbuzz') return;
     const key = this.s.sub === 'vote' ? `${qid}#vote` : qid;
     const bucket = (this.s.answers[key] ??= {});
     if (bucket[pid]) return; // une seule réponse
@@ -381,6 +384,7 @@ export class HostGame {
     const time = questionTime(q);
     this.s.endsAt = time > 0 ? Date.now() + time * 1000 : 0;
     if (q.type === 'brainstorm') this.s.sub = 'ideas';
+    if (q.type === 'blindbuzz') (this.s.bb ??= {})[q.id] ??= { pin: `ouizz-${uid(12)}`, cle: uid(12) };
     this.changed();
   }
 
@@ -431,7 +435,7 @@ export class HostGame {
     const mg = q.type === 'minigame' ? minigameFractions(Object.fromEntries(Object.entries(ans).map(([pid, r]) => [pid, Number(r.a) || 0]))) : null;
     for (const p of this.activePlayers) {
       const rec = ans[p.pid];
-      if (!scored || q.type === 'draw') continue; // dessin : les points viennent du top 3 choisi ensuite
+      if (!scored || q.type === 'draw' || q.type === 'blindbuzz') continue; // les points viennent du top 3 choisi ensuite, ou du jeu
       if (!rec) {
         if (q.type !== 'buzzer') p.streak = 0;
         continue;
@@ -450,6 +454,7 @@ export class HostGame {
     }
     if (!scored) for (const rec of Object.values(ans)) rec.f = grade(q, this.toCanonical(q, rec.a));
     if (q.type === 'draw') this.applyDrawPrizes(q);
+    if (q.type === 'blindbuzz') this.applyBlindbuzz(q);
     this.s.phase = 'reveal';
     this.s.endsAt = 0;
     this.onEvent('reveal');
@@ -546,6 +551,44 @@ export class HostGame {
       p.lastGain = g;
     }
   }
+  // ---------- jeu BlindBuzz ----------
+  /** La partie est finie : on garde son classement (l'écran des scores de BlindBuzz reste affiché jusqu'à « Continuer »). */
+  setBlindbuzzLines(cle: string, lignes: BBLine[]) {
+    const g = this.question && this.s.bb?.[this.question.id];
+    if (!g || g.cle !== cle || this.s.phase !== 'question') return;
+    g.lignes = lignes;
+    this.changed();
+  }
+  /** « Continuer le quiz » dans BlindBuzz */
+  endBlindbuzz(cle: string) {
+    if (this.question && this.s.bb?.[this.question.id]?.cle === cle) this.endAnswering();
+  }
+  /** Classement à la main (jeu sans score, ou partie interrompue) ; recliquer la même place l'enlève. */
+  setBlindbuzzRank(pid: string, rang: number) {
+    const q = this.question;
+    const g = q && this.s.bb?.[q.id];
+    if (!q || !g || this.s.phase !== 'reveal' || (g.lignes && !g.main)) return;
+    const others = (g.lignes ?? []).filter((l) => l.pid !== pid);
+    g.main = true;
+    g.lignes = g.lignes?.some((l) => l.pid === pid && l.rang === rang) ? others : [...others, { pid, rang }];
+    this.applyBlindbuzz(q);
+    this.changed();
+  }
+  /** Points gagnés dans le quiz d'après le classement du jeu. Peut être rejoué : les points d'avant sont repris. */
+  private applyBlindbuzz(q: Question) {
+    const lines = this.s.bb?.[q.id]?.lignes ?? [];
+    const f = bbFractions(lines, q.blindbuzz?.score ?? 'premier');
+    const bucket = (this.s.answers[q.id] ??= {});
+    for (const p of this.activePlayers) {
+      const line = lines.find((l) => l.pid === p.pid);
+      if (!line && !bucket[p.pid]) continue;
+      const rec = (bucket[p.pid] ??= { a: 0, at: 0, f: null, g: 0 });
+      const g = isScored(q) ? Math.round(BASE_POINTS * q.points * (f[p.pid] ?? 0)) : 0;
+      p.score += g - rec.g;
+      p.lastGain = g;
+      Object.assign(rec, { a: line?.score ?? 0, f: f[p.pid] ?? 0, g });
+    }
+  }
   toggleHidden(key: string) {
     if (this.s.hidden[key]) delete this.s.hidden[key];
     else this.s.hidden[key] = true;
@@ -597,6 +640,8 @@ export class HostGame {
     const phonesSee = this.s.settings.showOnPhones;
     const pq: PubQuestion = { id: q.id, type: q.type, title: phonesSee || q.type === 'slide' ? q.title : '', time: questionTime(q), points: q.points };
     if (q.type === 'minigame') pq.minigame = q.minigame;
+    const bb = q.type === 'blindbuzz' && this.s.phase === 'question' && this.s.bb?.[q.id];
+    if (bb) pq.bb = { pin: bb.pin, local: this.s.local };
     if (q.media?.kind === 'image' && (phonesSee || QT[q.type].phoneNeedsMedia)) pq.mediaKey = `${q.id}:m`;
     if (q.answers) {
       const byId = Object.fromEntries(q.answers.map((a) => [a.id, a]));
@@ -653,6 +698,7 @@ export class HostGame {
       case 'blanks': r.blanks = parseBlanks(q.blankText ?? '').blanks.map((b) => b[0]); break;
       case 'buzzer': r.buzzAnswer = q.buzzAnswer; break;
       case 'draw': r.drawTop = (this.s.drawTop?.[q.id] ?? []).slice(); break;
+      case 'blindbuzz': r.bbRank = Object.fromEntries((this.s.bb?.[q.id]?.lignes ?? []).map((l) => [l.pid, l.rang])); break;
     }
     return r;
   }

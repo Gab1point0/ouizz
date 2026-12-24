@@ -4,6 +4,7 @@ import { QTitle } from '../minigames/Title';
 import { Rich } from '../components/Rich';
 import { useEffect, useRef, useState } from 'react';
 import { AnswerInput } from '../components/answers';
+import { BBPhone } from '../components/BlindBuzz';
 import { Confetti, go, useCountdown } from '../components/common';
 import { resolveLook, Styled } from '../style';
 import { AVATARS, REACTIONS, TEAM_COLORS, TEAM_NAMES, type Msg, type PubState } from '../net/protocol';
@@ -244,6 +245,7 @@ function PlayerGame({ pin, me, local, onLeave, onAdopt, back }: { pin: string; m
 
     case 'question': {
       if (!q) return wrap(top);
+      if (q.type === 'blindbuzz' && q.bb) return <BBPhone key={q.bb.pin} pin={q.bb.pin} local={q.bb.local} me={{ pid: me.pid, name: meP?.name ?? me.name, emoji: me.avatar }} />;
       const key = `${q.id}:${st.sub ?? ''}`;
       const answered = sent[key] || !!res?.a;
       if (q.type === 'slide') {
@@ -282,6 +284,11 @@ function PlayerGame({ pin, me, local, onLeave, onAdopt, back }: { pin: string; m
         fb = rank >= 0
           ? <>{look.style.phoneCelebrate !== false && <Confetti count={50} />}<Feedback color="#20b486" title={`Ton dessin est ${rank === 0 ? '1er' : `${rank + 1}e`} !`} sub={`+${res?.g ?? 0} points`} emoji={['🥇', '🥈', '🥉'][rank]} /></>
           : <Feedback color="var(--card)" dark title={res?.a ? 'Merci pour ton dessin !' : 'Regarde les dessins'} sub={scored && res?.a ? 'L’animateur choisit le top 3…' : ''} emoji="🎨" />;
+      } else if (q?.type === 'blindbuzz') {
+        const rank = st.reveal?.bbRank?.[me.pid];
+        fb = rank === 1 && (res?.g || !scored)
+          ? <>{look.style.phoneCelebrate !== false && <Confetti count={50} />}<Feedback color="#20b486" title="Tu as gagné le jeu !" sub={scored ? `+${res?.g ?? 0} points` : ''} emoji="👑" /></>
+          : <Feedback color="var(--card)" dark title={rank ? `Tu finis ${rank}e du jeu` : 'Partie terminée !'} sub={res?.g ? `+${res.g} points` : 'Regarde le grand écran'} emoji={rank === 2 ? '🥈' : rank === 3 ? '🥉' : '🏁'} />;
       } else if (!scored) {
         fb = <Feedback color="var(--card)" dark title={res?.a ? 'Merci pour ta réponse !' : 'Regarde les résultats'} emoji={res?.a ? '🙌' : '👀'} />;
       } else if (!res?.a) {

@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { appUrl, Confetti, go, Modal, QR, ReactionsLayer, Timer, type FloatingReaction } from '../components/common';
 import { qlookOf, resolveLook, Styled } from '../style';
 import { MinigameStage, Results, StageAnswers, StageMedia } from '../components/results';
+import { BBStage } from '../components/BlindBuzz';
 import { BlindPlayer, MediaView, type PlayState } from '../components/MediaPlayer';
 import { clearSavedGame, HostGame, loadSavedGame, newPin, type HostSnapshot } from '../game/host';
 import { openTransport } from '../net/transport';
@@ -163,7 +164,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
     const custom = !!qq?.music && ['ready', 'question', 'reveal', 'leaderboard'].includes(s.phase);
     if (custom) stopMusic(); // la musique personnalisée de la question remplace les musiques de l'appli
     else if (s.phase === 'lobby') startMusic(st.music ?? 'calm');
-    else if (s.phase === 'question' && qq && qq.type !== 'slide' && qq.type !== 'buzzer' && qq.media?.kind !== 'video' && st.questionMusic !== 'none') startQuestionMusic();
+    else if (s.phase === 'question' && qq && qq.type !== 'slide' && qq.type !== 'buzzer' && qq.type !== 'blindbuzz' && qq.media?.kind !== 'video' && st.questionMusic !== 'none') startQuestionMusic();
     else if (s.phase !== 'podium') stopMusic();
     if (s.phase === 'podium') {
       playPodiumJingle();
@@ -176,7 +177,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
           questions: s.order.map((qid) => {
             const qq = game.qs[qid];
             const recs = Object.values(s.answers[qid] ?? {});
-            return { title: qq.title, type: qq.type, scored: isScored(qq), answers: recs.length, successRate: isScored(qq) && qq.type !== 'draw' && recs.length ? recs.filter((r) => (r.f ?? 0) >= 0.999).length / recs.length : null };
+            return { title: qq.title, type: qq.type, scored: isScored(qq), answers: recs.length, successRate: isScored(qq) && qq.type !== 'draw' && qq.type !== 'blindbuzz' && recs.length ? recs.filter((r) => (r.f ?? 0) >= 0.999).length / recs.length : null };
           }),
           table: table.map((r) => ({ name: r.name, perQ: r.perQ })),
         });
@@ -225,27 +226,34 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   useEffect(() => { setBlindState('loading'); }, [blindQ?.id]);
   const blindView = isBlind(q) && s.phase === 'question' ? { state: blindState, show: showVideo } : undefined;
 
+  // jeu BlindBuzz en cours : ni le clavier ni un clic trop rapide ne doivent couper la partie
+  const bbPlaying = q?.type === 'blindbuzz' && s.phase === 'question' && !s.bb?.[q.id]?.lignes;
+  const next = () => {
+    if (bbPlaying && q.blindbuzz?.resume?.auto && !confirm('Le jeu BlindBuzz n’est pas terminé. L’arrêter maintenant ? Tu pourras désigner le gagnant toi-même.')) return;
+    game.next();
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
-      if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); game.next(); }
+      if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); if (!bbPlaying) game.next(); }
       if (e.key === 'f') toggleFullscreen();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [game]);
+  }, [game, bbPlaying]);
 
   const players = game.ranking();
   const online = players.filter((p) => game.isOnline(p));
   const total = q ? (s.sub === 'vote' ? Math.max(20, Math.round(q.time / 2)) : s.phase === 'ready' ? s.settings.readTime : questionTime(q)) * 1000 : 0;
 
   const nextLabel: Record<string, string> = {
-    lobby: 'Commencer', ready: 'Afficher les réponses', question: q?.type === 'slide' ? 'Suivant' : s.sub === 'ideas' ? 'Passer au vote' : 'Révéler',
+    lobby: 'Commencer', ready: 'Afficher les réponses', question: q?.type === 'slide' ? 'Suivant' : q?.type === 'blindbuzz' ? (bbPlaying ? 'Arrêter le jeu' : 'Voir les gagnants') : s.sub === 'ideas' ? 'Passer au vote' : 'Révéler',
     reveal: 'Suivant', leaderboard: 'Question suivante', podium: '',
   };
 
   const controls = (
-    <div className="stage-bottom">
+    <div className={`stage-bottom ${s.phase === 'question' && q?.type === 'blindbuzz' ? 'bb-bar' : ''}`}>
       <span className="chip" title="Connexion">{game.status === 'online' ? '🟢' : '🟠'} {s.local ? 'mode test' : 'en ligne'}</span>
       <span className="chip">Code {s.pin}</span>
       {s.phase !== 'lobby' && <button className="btn btn-sm" onClick={() => setQrOpen(true)} title="Réafficher le QR code pour (re)rejoindre la partie">📱 QR code</button>}
@@ -259,16 +267,16 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
         </>
       )}
       {(s.phase === 'question' || s.phase === 'ready') && q?.speech && <button className="btn btn-sm" onClick={() => speak(q.speech!.text, q.speech!.lang)}>🗣 Réécouter</button>}
-      {(s.phase === 'question' || s.phase === 'ready') && q?.type !== 'slide' && (
+      {(s.phase === 'question' || s.phase === 'ready') && q?.type !== 'slide' && !(q?.type === 'blindbuzz' && s.phase === 'question') && (
         <>
           {(s.endsAt > 0 || s.pausedLeft !== undefined) && <button className="btn btn-sm" onClick={() => game.togglePause()}>{s.pausedLeft !== undefined ? '▶ Reprendre' : '⏸ Pause'}</button>}
           <button className="btn btn-sm" onClick={() => game.addTime(10)}>+10 s</button>
         </>
       )}
       <span className="spacer" />
-      {s.phase !== 'podium' && s.phase !== 'lobby' && <button className="btn btn-sm btn-ghost" onClick={() => { if (confirm('Terminer la partie maintenant et afficher le podium ?')) game.endGame(); }}>Terminer</button>}
+      {s.phase !== 'podium' && s.phase !== 'lobby' && !bbPlaying && <button className="btn btn-sm btn-ghost" onClick={() => { if (confirm('Terminer la partie maintenant et afficher le podium ?')) game.endGame(); }}>Terminer</button>}
       {s.phase !== 'podium' && (
-        <button className="btn btn-primary btn-big" onClick={() => game.next()} disabled={s.phase === 'lobby' && !players.length}>
+        <button className={`btn btn-big ${bbPlaying ? '' : 'btn-primary'}`} onClick={next} disabled={s.phase === 'lobby' && !players.length}>
           {nextLabel[s.phase]} →
         </button>
       )}
@@ -335,7 +343,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
           <>
             <div className="stage-top">{logo}<span className="chip">Question {s.idx + 1}/{s.order.length}</span><span className="spacer" />{q.points === 2 && <span className="badge">Points doublés ×2</span>}</div>
             <div className="stage-body col" style={{ flexDirection: 'column' }}>
-              <div className="anim-pop" style={{ fontSize: '4em' }}>{QT[q.type].icon}</div>
+              <div className="anim-pop" style={{ fontSize: '4em' }}>{q.blindbuzz?.resume?.emoji ?? QT[q.type].icon}</div>
               <div className="chip anim-slide" style={{ fontSize: '1.2em' }}>{QT[q.type].label}</div>
               <div className="stage-title anim-slide d2" style={{ maxWidth: 1100 }}><QTitle title={q.title} minigame={q.minigame} /></div>
               <Timer endsAt={s.endsAt} total={total} paused={s.pausedLeft} size={80} />
@@ -344,7 +352,9 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
           </>
         )}
 
-        {s.phase === 'question' && q && pq && (
+        {s.phase === 'question' && q?.type === 'blindbuzz' && <div className="bb-stage"><BBStage game={game} q={q} sound={sound} />{controls}</div>}
+
+        {s.phase === 'question' && q && pq && q.type !== 'blindbuzz' && (
           <>
             <div className="stage-top">
               {logo}
@@ -383,7 +393,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
               <span className="chip">{QT[q.type].icon} {QT[q.type].label}</span>
               {s.settings.showFastest !== false && <FastestChip game={game} />}
               <span className="spacer" />
-              <div className="counter"><b>{Object.keys(game.answersFor(q.id)).length}</b>réponses</div>
+              {q.type !== 'blindbuzz' && <div className="counter"><b>{Object.keys(game.answersFor(q.id)).length}</b>réponses</div>}
             </div>
             <div className="stage-title"><QTitle title={q.title} minigame={q.minigame} /></div>
             <div className="stage-body" style={{ flexDirection: 'column' }}>

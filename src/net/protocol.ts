@@ -30,6 +30,8 @@ export interface PubQuestion {
   votes?: number;
   body?: string;
   minigame?: string;
+  /** partie BlindBuzz en cours : la salle où le téléphone entre tout seul */
+  bb?: { pin: string; local: boolean };
   /** apparence de la question (images remplacées par « media:clé ») */
   look?: QuestionLook;
 }
@@ -52,6 +54,8 @@ export interface PubReveal {
   buzzAnswer?: string;
   /** dessin : top 3 choisi par l'animateur (pid ou null par place) */
   drawTop?: (string | null)[];
+  /** jeu BlindBuzz : place de chacun (pid -> 1, 2, 3…) */
+  bbRank?: Record<string, number>;
 }
 
 export interface PubPlayer {
