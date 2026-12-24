@@ -97,6 +97,7 @@ try {
   let H = await cadre(hote, 'partie');
   await voit(H, '[data-integre="attente"]', 30000);
   await H.waitForFunction(() => document.querySelectorAll('.in-joueurs .ok').length === 4, { timeout: 30000, polling: 80 }).catch(() => souci(H, 'les 4 téléphones ne sont pas arrivés'));
+  await clic(H, 'Attendre'); // sinon la partie part seule après 3 s, pendant les captures
   for (const n of NOMS) T[n] = await cadre(pages[n], 'tel');
   await shot(hote, '2-attente'); await shot(pages.Alice, '2-tel');
   verif((await hote.evaluate(() => document.documentElement.scrollHeight - innerHeight)) <= 1, 'le grand écran déborde en hauteur');

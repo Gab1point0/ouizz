@@ -3,6 +3,7 @@ import { EditorPage } from './pages/Editor';
 import { HostPage } from './pages/Host';
 import { LibraryPage } from './pages/Library';
 import { PlayerPage } from './pages/Player';
+import { TEST_NAMES } from './util';
 
 // Adresses :
 //   #/            -> rejoindre une partie (téléphones)
@@ -21,7 +22,7 @@ export function App() {
       const pv = query.get('preview');
       return <HostPage key={`${arg}-${pv ?? ''}`} quizId={arg} preview={pv ? { pin: pv, q: Number(query.get('q') ?? 0) } : undefined} />;
     }
-    case 'j': return <PlayerPage key={arg} pin={arg} local={local} autoJoin={query.get('apercu') === '1' ? 'Aperçu' : undefined} />;
+    case 'j': return <PlayerPage key={arg} pin={arg} local={local} autoJoin={query.has('apercu') ? Math.max(0, Math.min(TEST_NAMES.length, Number(query.get('apercu')) || 1) - 1) : undefined} />;
     default: return <PlayerPage local={local} />;
   }
 }

@@ -107,7 +107,7 @@ export function EditorPage({ quizId }: { quizId: string }) {
         <button className="btn" disabled={!quiz.questions.length} title="Voir le grand écran et le téléphone d’un joueur sur cette question" onClick={async () => { clearTimeout(timer.current); await saveQuiz(quiz); setSaved(true); setPreviewOpen(true); }}>👁 Aperçu</button>
         <button className="btn btn-primary" disabled={!quiz.questions.length} onClick={async () => { clearTimeout(timer.current); await saveQuiz(quiz); go(`/run/${quiz.id}`); }}>▶ Jouer</button>
       </div>
-      {previewOpen && <PreviewModal quizId={quiz.id} titles={quiz.questions.map((x) => x.title)} start={sel} onClose={() => setPreviewOpen(false)} />}
+      {previewOpen && <PreviewModal quizId={quiz.id} questions={quiz.questions} start={sel} onClose={() => setPreviewOpen(false)} />}
       <div className="editor">
         <div className="ed-list">
           {quiz.questions.map((x, i) => {

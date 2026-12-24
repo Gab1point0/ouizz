@@ -114,3 +114,6 @@ export function parseBlanks(text: string): { parts: string[]; blanks: string[][]
   parts.push(text.slice(last));
   return { parts, blanks };
 }
+
+/** Joueurs de test de l'aperçu (éditeur) */
+export const TEST_NAMES = ['Aperçu', 'Léa', 'Tom', 'Zoé', 'Max', 'Inès'];

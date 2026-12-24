@@ -13,7 +13,7 @@ import { QT } from '../qtypes';
 import { play } from '../sfx';
 import { themeStyle } from '../themes';
 import type { AnswerPayload } from '../types';
-import { uid } from '../util';
+import { TEST_NAMES, uid } from '../util';
 
 interface Me { pid: string; name: string; avatar: string }
 
@@ -22,12 +22,12 @@ const meKey = (pin: string) => `ouizz.me.${pin}`;
 const idStore = (local: boolean): Storage => (local ? sessionStorage : localStorage);
 const lastName = () => { try { return JSON.parse(localStorage.getItem('ouizz.lastme') ?? 'null') as { name: string; avatar: string } | null; } catch { return null; } };
 
-export function PlayerPage({ pin: initialPin, local, autoJoin }: { pin?: string; local: boolean; autoJoin?: string }) {
+export function PlayerPage({ pin: initialPin, local, autoJoin }: { pin?: string; local: boolean; /** aperçu : numéro du joueur de test */ autoJoin?: number }) {
   const [pin, setPin] = useState(initialPin ?? '');
   const saved = (() => { try { return initialPin ? (JSON.parse(idStore(local).getItem(meKey(initialPin)) ?? 'null') as Me | null) : null; } catch { return null; } })();
   // aperçu depuis l'éditeur : on rejoint tout de suite, sans formulaire ni mémorisation du pseudo
   const [back, setBack] = useState(false);
-  const [me, setMe] = useState<Me | null>(saved ?? (autoJoin && initialPin ? { pid: uid(10), name: autoJoin, avatar: AVATARS[0] } : null));
+  const [me, setMe] = useState<Me | null>(saved ?? (autoJoin !== undefined && initialPin ? { pid: uid(10), name: TEST_NAMES[autoJoin], avatar: AVATARS[autoJoin] } : null));
 
   if (!me || !pin) {
     return <JoinForm pin={pin} onJoin={(p, name, avatar) => {

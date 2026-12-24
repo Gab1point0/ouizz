@@ -227,6 +227,8 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   const blindView = isBlind(q) && s.phase === 'question' ? { state: blindState, show: showVideo } : undefined;
 
   // jeu BlindBuzz en cours : ni le clavier ni un clic trop rapide ne doivent couper la partie
+  // aperçu : l'éditeur ajoute des joueurs de test si cette question en demande plusieurs
+  useEffect(() => { if (game.preview && window.parent !== window) window.parent.postMessage({ ouizzPreviewIdx: s.idx }, location.origin); }, [game, s.idx]);
   const bbPlaying = q?.type === 'blindbuzz' && s.phase === 'question' && !s.bb?.[q.id]?.lignes;
   const next = () => {
     if (bbPlaying && q.blindbuzz?.resume?.auto && !confirm('Le jeu BlindBuzz n’est pas terminé. L’arrêter maintenant ? Tu pourras désigner le gagnant toi-même.')) return;

@@ -373,6 +373,12 @@ table.results th, table.results td { padding: 6px 8px; border-bottom: 1px solid 
 .preview-slot { min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; position: relative; padding-bottom: 22px; }
 .preview-shell { overflow: hidden; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6); background: #000; flex: none; }
 .preview-shell iframe { border: 0; transform-origin: 0 0; display: block; background: #fff; }
+/* téléphones de test empilés : un seul visible, tous connectés */
+.phone-shell { position: relative; }
+.phone-shell iframe { position: absolute; inset: 0 auto auto 0; }
+.preview-fit { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+.preview-players { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 6px; }
+.preview-players .btn:not(.btn-primary) { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.2); }
 .phone-shell { border-radius: 26px; outline: 6px solid #2a2a35; }
 .preview-label { position: absolute; bottom: 0; font-size: .85em; color: rgba(255,255,255,.6); }
 @media (max-width: 760px) { .preview-frames { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
