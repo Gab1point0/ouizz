@@ -1,5 +1,5 @@
 // Dessins et sons du rituel « Invoque le GOAST » : le GOAST, la crypte, les bougies.
-// Le GOAST est un personnage original : un petit fantôme d'écolier maudit (mèche, nez jaune, salopette bleue, cartable, vieux doudou).
+// Le GOAST est un personnage original : un petit fantôme d'écolier maudit (tête chauve, nez jaune, salopette bleue, cartable, vieux doudou).
 import { isSoundEnabled } from '../sfx';
 import type { Strokes } from './ritualShapes';
 
@@ -151,10 +151,8 @@ export function drawGoast(c: C, x: number, y: number, s: number, alpha: number, 
   c.moveTo(-3, 25); c.lineTo(3, 25); c.stroke();
   c.fillStyle = '#f0e6da'; c.beginPath(); c.arc(4, 40, 3, 0, TAU); c.fill(); // rembourrage qui sort
   c.restore();
-  // mèche hirsute
-  c.fillStyle = '#26364a'; c.strokeStyle = LINE; c.lineWidth = 2;
-  c.beginPath(); c.moveTo(-16, -32); c.quadraticCurveTo(-24, -48, -20 + wave(1), -58); c.quadraticCurveTo(-10, -52, -6, -44); c.quadraticCurveTo(-6, -58, 4 + wave(2), -68); c.quadraticCurveTo(8, -54, 8, -44); c.quadraticCurveTo(14, -52, 24 + wave(3), -54); c.quadraticCurveTo(20, -42, 16, -32); c.closePath(); c.fill(); c.stroke();
-  // grosse tête ronde
+  // grosse tête ronde, sans cheveux
+  c.strokeStyle = LINE; c.lineWidth = 2;
   const hg = c.createRadialGradient(-12, -14, 6, 0, 0, 46);
   hg.addColorStop(0, '#ffffff'); hg.addColorStop(0.6, '#dcf1f0'); hg.addColorStop(1, '#8fc3cc');
   c.fillStyle = hg; c.beginPath(); c.ellipse(0, 0, 43, 39, 0, 0, TAU); c.fill(); c.stroke();

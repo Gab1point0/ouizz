@@ -40,7 +40,7 @@ export const SIGILS: Sigil[] = [
   { id: 'crane', name: 'Le crâne', strokes: [[[34, 94], [34, 74], ...arc(50, 42, 38, 36, 125, 415, 36), [66, 74], [66, 94], [34, 94]], ring(35, 46, 9), ring(65, 46, 9), [[50, 58], [45, 67], [55, 67], [50, 58]]] },
   { id: 'toile', name: 'La toile', strokes: [[[50, 4], [50, 96]], [[10, 27], [90, 73]], [[90, 27], [10, 73]], hexa(32)] },
   { id: 'chaudron', name: 'Le chaudron', strokes: [[[8, 40], [92, 40]], arc(50, 40, 36, 44, 0, 180), [[28, 74], [20, 94]], [[72, 74], [80, 94]], ring(38, 20, 8), ring(62, 12, 6)] },
-  { id: 'goast', name: 'Le visage du GOAST', strokes: [ring(50, 58, 38), curve([50, 20], [[36, 14], [38, 2]]), curve([50, 20], [[52, 8], [64, 4]]), ring(36, 52, 7, 9), ring(64, 52, 7, 9), curve([30, 72], [[50, 94], [70, 72]])] },
+  { id: 'goast', name: 'Le visage du GOAST', strokes: [ring(50, 58, 38), ring(35, 50, 7, 9), ring(65, 50, 7, 9), ring(50, 62, 5), curve([29, 73], [[50, 94], [71, 73]])] },
 ];
 
 const len = (s: P[]) => { let l = 0; for (let i = 1; i < s.length; i++) l += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]); return l; };
