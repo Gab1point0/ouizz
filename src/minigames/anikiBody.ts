@@ -1,5 +1,5 @@
 // « NBA Aniki Junior Challenge » : Aniki allongé sur le dos (tête à gauche, visage vers le ciel, il dort), vu de côté, tête posée sur un ballon.
-// Consignes de Gabin : traits asiatiques, très longs cheveux en queue de cheval masculine, visage masculin sans barbe, peau jaune façon Simpson, torse nu, en jean,
+// Consignes de Gabin : traits asiatiques, très longs cheveux en queue de cheval masculine, visage masculin sans barbe, peau jaune clair façon Simpson, l'air jeune (pas de rides), torse nu, en jean,
 // et « Junior », son gros ventre avec un smiley dessiné au feutre (jamais de nombril : il gênait le sourire).
 import { BELLY, GROUND } from './anikiPhysics';
 
@@ -8,7 +8,7 @@ type P3 = [number, number, number]; // x, hauteur au-dessus du sol, épaisseur
 
 const OUT = '#2b1712';
 interface Tone { out: string; dark: string; mid: string; light: string }
-const SKIN: Tone = { out: OUT, dark: '#e3a317', mid: '#ffd22e', light: '#ffec86' }; // jaune façon Simpson (demande de Gabin)
+const SKIN: Tone = { out: OUT, dark: '#efbf4a', mid: '#ffe272', light: '#fff5bd' }; // jaune clair façon Simpson (demande de Gabin)
 const JEAN: Tone = { out: '#14203d', dark: '#284a86', mid: '#4274bf', light: '#79a8e6' };
 const JEAN2: Tone = { out: '#14203d', dark: '#1d3767', mid: '#2f5694', light: '#4b78b8' };
 const HAIR: Tone = { out: '#0b0710', dark: '#120d18', mid: '#241c2e', light: '#4d4a63' };
@@ -73,12 +73,11 @@ function leg(c: C, pts: P3[], m: Tone) {
 // ---------------------------------------------------------------- tête (dessinée debout, de profil, regard à droite)
 /** Visage d'homme : arcade marquée, nez droit, mâchoire carrée, sans barbe. Une fois couché, le nez pointe vers le ciel. */
 function head(c: C, hit: number) {
-  const g = c.createLinearGradient(17, 0, -14, 0); g.addColorStop(0, '#ffe768'); g.addColorStop(0.45, SKIN.mid); g.addColorStop(1, SKIN.dark);
-  const o = hit * 1.2, face = `M-6 19C-14 14 -18 4 -17 -6C-15 -18 -4 -22 5 -19.8C11 -18.4 13.6 -14 14.2 -9.4Q16.6 -8 16 -5Q15 -3.4 15.2 -2.2L20.4 3.8Q21.6 6.8 17 7.4L16.8 9.8L14.6 10.6L${15.6 - o * 0.4} ${13.6 + o}L${14.8 - o * 0.4} ${15.4 + o}Q${17.6 - o * 0.4} ${17 + o} ${17 - o * 0.4} ${20.4 + o}Q${16 - o * 0.4} ${23.6 + o} ${11.6 - o * 0.4} ${23.4 + o}L4 22Q0 21 -2 19Z`;
+  const g = c.createLinearGradient(17, 0, -14, 0); g.addColorStop(0, '#fff0a0'); g.addColorStop(0.45, SKIN.mid); g.addColorStop(1, SKIN.dark);
+  const o = hit * 1.2, face = `M-6 19C-14 14 -18 4 -17 -6C-15 -18 -4 -22 5 -19.8C11 -18.4 13.6 -14 14.2 -9.4Q15.6 -7.4 15.2 -5Q14.7 -3.4 15.2 -2.2L20 3.8Q21.6 6.8 17 7.4L16.8 9.8L14.6 10.6L${15.6 - o * 0.4} ${13.6 + o}L${14.8 - o * 0.4} ${15.4 + o}Q${17.6 - o * 0.4} ${17 + o} ${17 - o * 0.4} ${20.4 + o}Q${16 - o * 0.4} ${23.6 + o} ${11.6 - o * 0.4} ${23.4 + o}L4 22Q0 21 -2 19Z`;
   const p = shape(c, face, g, 2.3);
   c.save(); c.clip(p);
-  line(c, 'M-2.6 10Q-1.6 17 5 20.6', 'rgba(150,92,0,.6)', 1.7);                                                                     // angle de la mâchoire
-  line(c, 'M6 2.6Q9 6.4 12.4 5.8', 'rgba(150,92,0,.4)', 1.5);                                                                          // pommette
+  line(c, 'M-2.6 10Q-1.6 17 5 20.6', 'rgba(150,92,0,.3)', 1.5);                                                                     // angle de la mâchoire
   c.restore();
   shape(c, `M15.4 10.6Q9.8 10.4 9.4 12.4Q10 ${14.8 + o} 15 ${14 + o}Z`, '#6d1f2c', 1.3);                                               // bouche ouverte : il ronfle
   // cheveux tirés en arrière, golfes marqués, patte
@@ -86,8 +85,8 @@ function head(c: C, hit: number) {
   c.save(); c.clip(h); for (const [d, a] of [['M8 -18.4Q-6 -17 -13 -8', 0.6], ['M5 -15.4Q-5 -13 -12 -3', 0.35], ['M1 -21.6Q-10 -18 -16 -8', 0.3], ['M0 -10Q-7 -7 -12 2', 0.3]] as const) line(c, d, `rgba(165,165,200,${a})`, 1.2); c.restore();
   oval(c, -3.4, 3.6, 4, 6, SKIN.mid, -0.12, 1.9); line(c, 'M-4.8 0.6Q-1 0.8 -2 4.6Q-3 6.8 -4.4 5.8', SKIN.dark, 1.5);
   const up = hit * 1.6;
-  line(c, `M6.2 ${-5 - up}L10.4 ${-6.8 - up}L14.8 ${-5.6 - up}`, '#17131c', 3.6);                                                      // sourcil épais
-  line(c, 'M7 -0.6Q10 0.9 13.4 -0.7', OUT, 2.3); line(c, 'M7.4 -2.6Q10.4 -3.4 13.4 -2.3', 'rgba(150,92,0,.6)', 1.1); line(c, 'M8 1.8Q10.4 2.8 12.4 2', 'rgba(150,92,0,.55)', 1.1); // œil fermé, bridé
+  line(c, `M6.2 ${-5 - up}L10.4 ${-6.8 - up}L14.8 ${-5.6 - up}`, '#17131c', 3);                                                      // sourcil épais
+  line(c, 'M7 -0.6Q10 0.9 13.4 -0.7', OUT, 2.3); // œil fermé, bridé
   oval(c, 17.2, 5.7, 1.2, 0.9, 'rgba(95,45,15,.8)');
 }
 
@@ -110,7 +109,7 @@ function torso(c: C, b: number, sq: number, chest: number) {
   const p = new Path2D();
   p.moveTo(98, Y(26)); p.bezierCurveTo(100, Y(39), 110, Y(39), 121, Y(chest)); p.quadraticCurveTo(vx - 3, Y(chest - 1), vx, vy);
   p.ellipse(x, y, rx, ry, 0, Math.PI + a0, Math.PI * 2 - a1); p.bezierCurveTo(ex + 1, ey + 8, ex - 6, Y(4), ex - 16, Y(3)); p.lineTo(158, Y(0)); p.bezierCurveTo(134, Y(0), 116, Y(9), 98, Y(26)); p.closePath();
-  const g = c.createRadialGradient(x - b * 0.35, y - b * 0.72, 3, x, y - b * 0.2, b * 1.55); g.addColorStop(0, '#fff29a'); g.addColorStop(0.4, '#ffdc45'); g.addColorStop(0.75, SKIN.mid); g.addColorStop(1, SKIN.dark);
+  const g = c.createRadialGradient(x - b * 0.35, y - b * 0.72, 3, x, y - b * 0.2, b * 1.55); g.addColorStop(0, '#fff8c4'); g.addColorStop(0.4, '#ffe980'); g.addColorStop(0.75, SKIN.mid); g.addColorStop(1, SKIN.dark);
   c.fillStyle = g; c.fill(p);
   c.save(); c.clip(p);
   c.fillStyle = 'rgba(205,130,0,.36)'; c.fill(new Path2D(`M96 ${Y(31)}Q122 ${Y(11)} 150 ${Y(9)}L${x + 4} ${Y(8)}Q${ex - 8} ${Y(12)} ${ex + 6} ${ey - 6}L${ex + 6} ${Y(-4)}L96 ${Y(-4)}Z`)); // ombre dessous
