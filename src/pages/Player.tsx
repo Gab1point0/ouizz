@@ -81,6 +81,7 @@ function JoinForm({ pin: p0, onJoin }: { pin: string; onJoin: (pin: string, name
             </>
           )}
         </form>
+        <div className="center"><button className="btn" onClick={() => go('/jeux')}>🎮 Tester les mini-jeux</button></div>
         <div className="center small"><a href="#/host" className="muted">Créer ou animer un quiz →</a></div>
       </div>
     </div>
@@ -359,7 +360,7 @@ function ReadyCount({ endsAt }: { endsAt: number }) {
   return <div className="anim-pulse" style={{ fontSize: '3em', fontWeight: 900 }}>{s || '…'}</div>;
 }
 
-function PhoneTimer({ endsAt, total, paused }: { endsAt: number; total: number; paused?: boolean }) {
+export function PhoneTimer({ endsAt, total, paused }: { endsAt: number; total: number; paused?: boolean }) {
   const s = useCountdown(endsAt);
   if (!endsAt || !total) return null;
   const frac = Math.min(1, (s * 1000) / total);

@@ -56,6 +56,7 @@ export function LibraryPage() {
         <span className="logo">Ou<b>izz</b></span>
         <span className="spacer" />
         <button className="btn btn-ghost" onClick={() => go('/')}>Rejoindre une partie</button>
+        <button className="btn btn-ghost" onClick={() => go('/jeux')}>🎮 Tester les mini-jeux</button>
         <button className="btn btn-ghost" onClick={() => listReports().then(setReports)}>Historique</button>
         <button className="btn" onClick={() => setCloudOpen(true)} title={cloud.error ?? ''}>{CLOUD_LABEL[cloud.status]}</button>
         <button className="btn" onClick={importFile} title="Fichier .ouizz.json, ou un Kahoot converti en JSON">Importer</button>
