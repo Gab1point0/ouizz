@@ -208,14 +208,14 @@ export function wakeAudio(): AudioContext | null {
     return ac;
   } catch { return null; }
 }
-const ready = () => (ac && noise && ac.state === 'running' && isSoundEnabled() ? ac : null);
-function tone(c: AudioContext, type: OscillatorType, f0: number, f1: number, vol: number, at: number, dur: number, attack = 0.01) {
+export const readyAudio = () => (ac && noise && ac.state === 'running' && isSoundEnabled() ? ac : null);
+export function tone(c: AudioContext, type: OscillatorType, f0: number, f1: number, vol: number, at: number, dur: number, attack = 0.01) {
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
 }
-function whoosh(c: AudioContext, f0: number, f1: number, vol: number, dur: number, at = 0) {
+export function whoosh(c: AudioContext, f0: number, f1: number, vol: number, dur: number, at = 0) {
   const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + at;
   s.buffer = noise; s.loop = true; b.type = 'bandpass'; b.Q.value = 1.6;
   b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -224,18 +224,18 @@ function whoosh(c: AudioContext, f0: number, f1: number, vol: number, dur: numbe
 }
 /** Dessin accepté : flamme qui s'allume + cloche lugubre (plus aiguë si c'est précis). */
 export function sndOk(precision: number) {
-  const c = ready(); if (!c) return;
+  const c = readyAudio(); if (!c) return;
   whoosh(c, 300, 1800, 0.25, 0.45);
   const f = precision > 0.85 ? 440 : precision > 0.65 ? 370 : 311;
   for (const [m, v] of [[1, 0.16], [1.19, 0.09], [2.02, 0.06], [2.98, 0.03]]) tone(c, 'sine', f * m, f * m * 0.995, v, 0, 1.3);
 }
 export function sndFail() {
-  const c = ready(); if (!c) return;
+  const c = readyAudio(); if (!c) return;
   tone(c, 'sawtooth', 110, 62, 0.14, 0, 0.5); tone(c, 'sawtooth', 117, 60, 0.14, 0, 0.5);
 }
 /** Apparition : souffle qui monte, coup de tonnerre, puis hurlement de fantôme. */
 export function sndSummon(tier: number) {
-  const c = ready(); if (!c) return;
+  const c = readyAudio(); if (!c) return;
   whoosh(c, 150, 2400, 0.3, 0.9);
   tone(c, 'sine', 90, 28, 0.6, 0.8, 1.4);
   if (tier === 0) { tone(c, 'triangle', 620, 180, 0.15, 0.9, 1.1); return; }
@@ -248,7 +248,7 @@ export function startAmbience(): () => void {
   const SCALE = [440, 523.25, 587.33, 659.25, 698.46, 880]; // la mineur
   let k = 0;
   const id = setInterval(() => {
-    const c = ready();
+    const c = readyAudio();
     if (!c) { stopDrone?.(); stopDrone = null; return; }
     if (!stopDrone) {
       const g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 210;

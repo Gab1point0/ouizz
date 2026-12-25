@@ -4,14 +4,14 @@ import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 
 const BASE = (process.argv[2] || 'http://localhost:5200/').replace(/#.*$/, '');
-const ALL = { '67': [12, '67 Challenge'], maxime: [14, 'Maxime pendant l’ellipse'], dating: [14, 'Clint’s Dating Sim'], flap: [14, 'Flap Emile'], calcul: [30, 'Calcul mental'], belos: [14, 'Belos vs Spiders'], granit: [90, 'Creuse un granit'], goast: [40, 'Invoque le GOAST'] };
+const ALL = { '67': [12, '67 Challenge'], maxime: [14, 'Maxime pendant l’ellipse'], dating: [14, 'Clint’s Dating Sim'], flap: [14, 'Flap Emile'], calcul: [30, 'Calcul mental'], belos: [14, 'Belos vs Spiders'], granit: [90, 'Creuse un granit'], goast: [40, 'Invoque le GOAST'], paul: [0, 'Cours, Paul, cours !'] };
 const IDS = process.argv[3] ? process.argv[3].split(',') : Object.keys(ALL);
 const OUT = '.tmp/shots';
 fs.mkdirSync(OUT, { recursive: true });
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wf = (p, fn, t = 20000, ...a) => p.waitForFunction(fn, { polling: 150, timeout: t }, ...a);
-const browser = await puppeteer.launch({ executablePath: EDGE, headless: true, args: ['--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+const browser = await puppeteer.launch({ executablePath: EDGE, headless: true, args: ['--mute-audio', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 const click = (p, t) => p.evaluate((t) => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(t) && !x.disabled); b?.click(); return !!b; }, t);
 const errors = [];
 let ok = true;
@@ -59,7 +59,7 @@ try {
     await wf(host, () => document.querySelector('.app')?.dataset.phase === 'question');
     const [fast, slow] = players;
     await fast.bringToFront();
-    await wf(fast, (id) => !!document.querySelector(id === '67' ? '.mg-hand' : (id === 'maxime' || id === 'flap' || id === 'belos') ? '.mg-runner canvas' : id === 'calcul' ? '.mc-pad' : id === 'granit' ? '.mg-granit canvas' : id === 'goast' ? '.mg-ritual canvas' : '.ds-field'), 10000, id);
+    await wf(fast, (id) => !!document.querySelector(id === '67' ? '.mg-hand' : ['maxime', 'flap', 'belos', 'paul'].includes(id) ? '.mg-runner canvas' : id === 'calcul' ? '.mc-pad' : id === 'granit' ? '.mg-granit canvas' : id === 'goast' ? '.mg-ritual canvas' : '.ds-field'), 10000, id);
     await sleep(5200); // compte à rebours (5 s)
     if (id === '67') {
       // le joueur rapide tape 40 fois en alternant, le lent 10 fois
@@ -80,6 +80,44 @@ try {
       for (let k = 0; k < 60; k++) { await fast.mouse.move(cx + Math.cos(k / 4) * R, cy + Math.sin(k / 4) * R); await new Promise((r) => setTimeout(r, 70)); }
       await fast.screenshot({ path: `${OUT}/mg-belos-telephone.png` });
       await fast.mouse.up();
+    } else if (id === 'paul') {
+      // vrais glissers au doigt (souris) : le rapide regarde la route et change de voie, le lent ne fait rien
+      const st = (p) => p.evaluate(() => { const s = window.__paul.sim; return { dist: s.dist, lives: s.lives, lane: s.lane, score: s.score, got: s.got, over: s.over, time: s.time }; });
+      await fast.waitForFunction(() => window.__paul?.sim.time > 0.2, { polling: 50, timeout: 15000 });
+      const b = await (await fast.$('.mg-runner-area')).boundingBox();
+      check(b.y + b.height <= 844, 'paul : la scène tient dans l’écran du téléphone');
+      const swipe = async (dir) => { const x = b.x + b.width / 2, y = b.y + b.height * 0.7; await fast.mouse.move(x, y); await fast.mouse.down(); await fast.mouse.move(x + dir * 40, y + 3, { steps: 2 }); await fast.mouse.up(); };
+      const l0 = (await st(fast)).lane;
+      await swipe(-1); check((await st(fast)).lane === l0 - 1, 'paul : glisser à gauche');
+      await swipe(1); check((await st(fast)).lane === l0, 'paul : glisser à droite');
+      await fast.mouse.click(b.x + b.width * 0.8, b.y + b.height * 0.6); check((await st(fast)).lane === l0 + 1, 'paul : toucher le côté droit');
+      await fast.mouse.click(b.x + b.width * 0.2, b.y + b.height * 0.6); check((await st(fast)).lane === l0, 'paul : toucher le côté gauche');
+      const end = Date.now() + 22000; let shot = 0, moves = 0;
+      while (Date.now() < end) {
+        const dir = await fast.evaluate(() => {
+          const s = window.__paul.sim, L = { barrier: 0.6, bins: 0.9, car: 4.2, van: 5.4, bus: 13 };
+          if (s.over) return 9;
+          const room = (l) => Math.min(60, ...s.track.obstacles.filter((o) => !o.hit && o.lane === l && o.z + L[o.kind] > s.dist - 0.5).map((o) => Math.max(0, o.z - s.dist)));
+          const best = [-1, 0, 1].sort((x, y) => room(y) - room(x))[0], d = Math.sign(best - s.lane);
+          return d && room(s.lane) < 24 && room(s.lane + d) > 4 ? d : 0;
+        });
+        if (dir === 9) break;
+        if (dir) { await swipe(dir); moves++; await sleep(200); }
+        await sleep(40);
+        if (!shot && end - Date.now() < 14000) { shot = 1; await fast.screenshot({ path: `${OUT}/mg-paul-telephone.png` }); }
+      }
+      const a = await st(fast);
+      check(a.dist > 200 && moves > 3, `paul : le rapide court ${JSON.stringify(a)}`);
+      check(a.score === Math.floor(a.dist) + a.got.coin * 100 + a.got.dumbbell * 300 + a.got.bucket * 500, 'paul : points = mètres + objets');
+      // le lent, sur un petit téléphone, fonce tout droit : 3 chocs, la police le rattrape, le score part tout seul
+      await slow.setViewport({ width: 375, height: 600, isMobile: true, hasTouch: true });
+      await slow.bringToFront();
+      check(await slow.evaluate(() => { const r = document.querySelector('.mg-runner-area').getBoundingClientRect(); return r.height > 250 && r.bottom - document.querySelector('.mg-runner-area').offsetParent.scrollTop < innerHeight + 200; }), 'paul : affiché sur un petit téléphone');
+      await slow.waitForFunction(() => window.__paul?.sim.over, { polling: 100, timeout: 90000 });
+      await sleep(2300);
+      await slow.screenshot({ path: `${OUT}/mg-paul-capture.png` });
+      await slow.waitForFunction(() => document.body.innerText.includes('Réponse envoyée') || !document.querySelector('.mg-paul'), { polling: 100, timeout: 8000 });
+      check(true, 'paul : score envoyé après la capture');
     } else if (id === 'granit') {
       // le lent creuse au centre puis tape 3 fois sur le diamant (3 vies perdues) ; le rapide casse toute la roche en vrais clics
       const tapCenter = async (p, n) => { const b = await (await p.$('.mg-granit canvas')).boundingBox(); for (let k = 0; k < n; k++) { await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(120); } };
@@ -224,17 +262,18 @@ try {
     }
     await host.bringToFront();
     await host.screenshot({ path: `${OUT}/mg-${id}-ecran-jeu.png` });
-    const endless = ['maxime', 'flap', 'belos'].includes(id);
+    const endless = ['maxime', 'flap', 'belos', 'paul'].includes(id);
     if (endless) {
       // jeux de survie : pas de chrono ; on vérifie qu'il n'y en a pas, puis l'animateur révèle à la main
       const timer = await host.evaluate(() => { const el = document.querySelector('.timer, .timer-bar, .timer-number'); return el ? `${document.querySelector('.app')?.dataset.phase} ${el.outerHTML.slice(0, 160)}` : ''; });
       check(!timer, `${id} : pas de limite de temps ${timer}`);
       // le joueur « rapide » joue jusqu'à perdre ses 3 vies (page au premier plan pour que le jeu tourne)
       await fast.bringToFront();
-      await fast.waitForFunction(() => !document.querySelector('.mg-runner') || /Plus de vies|Crash|tombé/.test(document.querySelector('.mg-overlay')?.textContent ?? ''), { polling: 300, timeout: 120000 });
+      await fast.waitForFunction(() => !document.querySelector('.mg-runner') || /Plus de vies|Crash|tombé|Rattrapé/.test(document.querySelector('.mg-overlay')?.textContent ?? ''), { polling: 300, timeout: 120000 });
       await sleep(800);
       await host.bringToFront();
-      await host.evaluate(() => document.querySelector('.stage-bottom .btn-primary')?.click());
+      // (si tout le monde a déjà perdu, la manche s'est révélée toute seule)
+      await host.evaluate(() => { if (document.querySelector('.app')?.dataset.phase === 'question') document.querySelector('.stage-bottom .btn-primary')?.click(); });
     }
     await wf(host, () => document.querySelector('.app')?.dataset.phase === 'reveal', 30000);
     await sleep(1000);

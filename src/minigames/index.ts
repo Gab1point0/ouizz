@@ -14,6 +14,7 @@ import { RocketBuilder } from './RocketBuilder';
 import { RollGame } from './RollGame';
 import { GranitGame } from './GranitGame';
 import { RitualGame } from './RitualGame';
+import { PaulRunner, loadPaul } from './PaulRunner';
 
 export interface MinigameProps {
   /** heure (Date.now) de fin de la question : le jeu s'arrête juste avant et envoie le score */
@@ -38,6 +39,8 @@ export interface MinigameDef {
   time: number;
   /** jeu de survie : pas de limite de temps, la manche s'arrête quand tout le monde a perdu ses vies */
   endless?: boolean;
+  /** charge d'avance ce qui est lourd (3D), dès que la question est annoncée sur le téléphone */
+  preload?: () => Promise<unknown>;
   Component: ComponentType<MinigameProps>;
 }
 
@@ -97,6 +100,11 @@ export const MINIGAMES: MinigameDef[] = [
     id: 'goast', name: 'Invoque le GOAST', icon: '👻', unit: 'pts', time: 67, Component: RitualGame,
     pitch: 'Un rituel dans une crypte : recopie au doigt les symboles maudits qui apparaissent un par un sur le parchemin. Plus c’est précis, plus ça rapporte ; plus tu vas vite, plus tu en fais. À la fin, le GOAST surgit… 1 minute.',
     howTo: 'Recopiez le symbole du parchemin dans le cercle, puis « Invoquer ! ». Soyez précis ET rapides : le GOAST arrive…',
+  },
+  {
+    id: 'paul', name: 'Cours, Paul, cours !', icon: '💪', unit: 'pts', time: 0, endless: true, Component: PaulRunner, preload: loadPaul,
+    pitch: 'Course sans fin en 3D, vue de derrière : Paul, tout en muscles, fuit la police. Change de voie pour éviter les obstacles et ramasser pièces (100), haltères (300) et buckets de poulet (500). Chaque mètre rapporte 1 point et ça accélère. 3 chocs et la police le rattrape.',
+    howTo: 'Glissez à gauche ou à droite pour changer de voie ! 1 m = 1 pt, pièce 100, haltère 300, bucket 500. Au 3e choc, la police rattrape Paul.',
   },
 ];
 

@@ -1,6 +1,7 @@
 // Écran du téléphone d'un joueur.
 import { formatDate } from '../dates';
 import { QTitle } from '../minigames/Title';
+import { minigameOf } from '../minigames';
 import { Rich } from '../components/Rich';
 import { useEffect, useRef, useState } from 'react';
 import { AnswerInput } from '../components/answers';
@@ -99,6 +100,9 @@ function PlayerGame({ pin, me, local, onLeave, onAdopt, back }: { pin: string; m
   const mediaRef = useRef(media);
   mediaRef.current = media;
   const lastPhase = useRef('');
+  // mini-jeu lourd (3D) : téléchargé dès que la question est annoncée
+  const mgSoon = st?.q?.type === 'minigame' ? st.q.minigame : undefined;
+  useEffect(() => { if (mgSoon) minigameOf(mgSoon).preload?.().catch(() => { /* le jeu réessaiera */ }); }, [mgSoon]);
   const [showBack, setShowBack] = useState(!!back);
   useEffect(() => { if (!back) return; setShowBack(true); const t = setTimeout(() => setShowBack(false), 6000); return () => clearTimeout(t); }, [back, me.pid]);
 

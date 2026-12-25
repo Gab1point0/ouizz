@@ -529,3 +529,17 @@ table.results th, table.results td { padding: 6px 8px; border-bottom: 1px solid 
 .bb-row { display: flex; align-items: center; gap: 14px; font-size: 1.3em; background: var(--card); border-radius: 14px; padding: 10px 16px; }
 .bb-row .rank { width: 40px; font-weight: 900; text-align: center; }
 .bb-gain { color: #20b486; }
+
+/* Cours, Paul, cours ! (scène 3D en hauteur ; sur un petit téléphone elle rétrécit pour tenir dans l'écran) */
+.mg-paul .mg-runner-area { width: 100%; max-width: max(230px, calc((100dvh - 215px) * 360 / 540)); aspect-ratio: 360 / 540; margin: 0 auto; border-radius: 16px; overflow: hidden; background: linear-gradient(#58b2f2, #ffe2b4 60%); }
+.paul-3d, .paul-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.paul-hud { position: absolute; top: 8px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; font-size: 1.15em; }
+.paul-score { display: flex; flex-direction: column; align-items: flex-end; color: #fff; background: rgba(15,20,45,.55); border-radius: 12px; padding: 4px 12px; line-height: 1.15; }
+.paul-score b { font-size: 1.35em; font-variant-numeric: tabular-nums; }
+.paul-score small { opacity: .85; }
+.paul-count { position: absolute; left: 0; right: 0; bottom: 5%; text-align: center; color: #fff; pointer-events: none; text-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 18px rgba(0,0,0,.4); }
+.paul-load { font-weight: 900; font-size: 1.5em; }
+.paul-over { position: absolute; left: 5%; right: 5%; bottom: 5%; display: flex; flex-direction: column; text-align: center; color: #fff; background: rgba(20,30,80,.85); border-radius: 14px; padding: 10px; pointer-events: none; }
+.paul-over b { font-size: 1.35em; } .paul-over span { font-size: 1.15em; font-weight: 700; }
+.paul-alert { position: absolute; inset: 0; border-radius: 16px; pointer-events: none; animation: paul-alert 1.6s ease-in-out infinite; }
+@keyframes paul-alert { 0%, 100% { box-shadow: inset 0 0 46px 8px rgba(230,30,40,.6); } 50% { box-shadow: inset 0 0 46px 8px rgba(40,90,255,.6); } }
