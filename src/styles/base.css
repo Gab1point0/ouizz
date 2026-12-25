@@ -530,6 +530,20 @@ table.results th, table.results td { padding: 6px 8px; border-bottom: 1px solid 
 .bb-row .rank { width: 40px; font-weight: 900; text-align: center; }
 .bb-gain { color: #20b486; }
 
+/* Cul sec, Paillou ! */
+.mg-paillou .mg-runner-area { width: 100%; max-width: max(230px, calc((100dvh - 262px) * 360 / 480)); margin: 0 auto; }
+.paillou-rules { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 10px; font-weight: 800; }
+.paillou-rules span { background: rgba(40,14,4,.75); border-radius: 99px; padding: 4px 14px; }
+.paillou-burp { position: relative; overflow: hidden; width: 100%; background: #3a1c0e; color: #fff; border-color: #8a4d1a; }
+.paillou-burp i { position: absolute; inset: 0 auto 0 0; width: 0; background: #7a6a55; }
+.paillou-burp span { position: relative; text-shadow: 0 2px 4px rgba(0,0,0,.6); }
+.paillou-burp[data-level='1'] i { background: linear-gradient(#a9c93a, #7c9c1e); }
+.paillou-burp[data-level='2'] i { background: linear-gradient(#ffb52e, #ef8a0c); }
+.paillou-burp[data-level='3'] i { background: linear-gradient(#ff6a4a, #d92020); }
+.paillou-burp[data-level='2'] { border-color: #ffb52e; }
+.paillou-burp[data-level='3'] { border-color: #ff6a4a; animation: paillou-shake .12s linear infinite; }
+@keyframes paillou-shake { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+
 /* Cours, Paul, cours ! (scène 3D en hauteur ; sur un petit téléphone elle rétrécit pour tenir dans l'écran) */
 .mg-paul .mg-runner-area { width: 100%; max-width: max(230px, calc((100dvh - 215px) * 360 / 540)); aspect-ratio: 360 / 540; margin: 0 auto; border-radius: 16px; overflow: hidden; background: linear-gradient(#58b2f2, #ffe2b4 60%); }
 .paul-3d, .paul-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

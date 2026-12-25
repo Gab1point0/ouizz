@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 
 const BASE = (process.argv[2] || 'http://localhost:5200/').replace(/#.*$/, '');
-const ALL = { '67': [12, '67 Challenge'], maxime: [14, 'Maxime pendant l’ellipse'], dating: [14, 'Clint’s Dating Sim'], flap: [14, 'Flap Emile'], calcul: [30, 'Calcul mental'], belos: [14, 'Belos vs Spiders'], granit: [90, 'Creuse un granit'], goast: [40, 'Invoque le GOAST'], paul: [0, 'Cours, Paul, cours !'] };
+const ALL = { '67': [12, '67 Challenge'], maxime: [14, 'Maxime pendant l’ellipse'], dating: [14, 'Clint’s Dating Sim'], flap: [14, 'Flap Emile'], calcul: [30, 'Calcul mental'], belos: [14, 'Belos vs Spiders'], granit: [90, 'Creuse un granit'], goast: [40, 'Invoque le GOAST'], paul: [0, 'Cours, Paul, cours !'], paillou: [48, 'Cul sec, Paillou !'] };
 const IDS = process.argv[3] ? process.argv[3].split(',') : Object.keys(ALL);
 const OUT = '.tmp/shots';
 fs.mkdirSync(OUT, { recursive: true });
@@ -59,7 +59,7 @@ try {
     await wf(host, () => document.querySelector('.app')?.dataset.phase === 'question');
     const [fast, slow] = players;
     await fast.bringToFront();
-    await wf(fast, (id) => !!document.querySelector(id === '67' ? '.mg-hand' : ['maxime', 'flap', 'belos', 'paul'].includes(id) ? '.mg-runner canvas' : id === 'calcul' ? '.mc-pad' : id === 'granit' ? '.mg-granit canvas' : id === 'goast' ? '.mg-ritual canvas' : '.ds-field'), 10000, id);
+    await wf(fast, (id) => !!document.querySelector(id === '67' ? '.mg-hand' : ['maxime', 'flap', 'belos', 'paul'].includes(id) ? '.mg-runner canvas' : id === 'calcul' ? '.mc-pad' : id === 'granit' ? '.mg-granit canvas' : id === 'goast' ? '.mg-ritual canvas' : id === 'paillou' ? '.mg-paillou canvas' : '.ds-field'), 10000, id);
     await sleep(5200); // compte à rebours (5 s)
     if (id === '67') {
       // le joueur rapide tape 40 fois en alternant, le lent 10 fois
@@ -137,6 +137,44 @@ try {
       await slow.screenshot({ path: `${OUT}/mg-paul-capture.png` });
       await slow.waitForFunction(() => document.body.innerText.includes('Réponse envoyée') || !document.querySelector('.mg-paul'), { polling: 100, timeout: 8000 });
       check(true, 'paul : score envoyé après la capture');
+    } else if (id === 'paillou') {
+      // vrais glissers (souris) : le rapide suit la zone verte et rote tard, le lent penche tout d'un coup puis laisse monter les gaz
+      const st = (p) => p.evaluate(() => { const s = window.__paillou.sim; return { n: s.n, l: s.litres, score: s.score, spilled: s.spilled, cleans: s.cleans, burps: s.burps, gas: s.gas, phase: s.phase }; });
+      const area = async (p) => (await p.$('.mg-runner-area')).boundingBox();
+      await fast.waitForFunction(() => window.__paillou.sim.time > 0.1, { polling: 50, timeout: 8000 });
+      const b = await area(fast), x = b.x + b.width / 2;
+      check(await fast.evaluate(() => document.querySelector('.paillou-burp').getBoundingClientRect().bottom <= innerHeight), 'paillou : tout tient dans l’écran');
+      const press = (p) => p.evaluate(() => document.querySelector('.paillou-burp').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 77 })));
+      await press(fast); check((await st(fast)).burps === 0, 'paillou : trop tôt pour roter');
+      let held = false, shots = new Set();
+      const end = Date.now() + 24000;
+      while (Date.now() < end) {
+        const s = await fast.evaluate(() => { const { sim, RANGE, MAX_TILT } = window.__paillou; return { phase: sim.phase, gas: sim.gas, id: sim.glass.id, fill: sim.fill, y: 0.92 - ((sim.need + sim.glass.win * 0.75) / MAX_TILT) * RANGE }; });
+        if (s.phase === 'swap') { if (held) { await fast.mouse.up(); held = false; } }
+        else {
+          if (!held) { await fast.mouse.move(x, b.y + b.height * 0.92); await fast.mouse.down(); held = true; }
+          await fast.mouse.move(x, b.y + b.height * s.y);
+          if (s.gas > 0.88 && s.phase === 'drink') { await press(fast); if (!shots.has('rot')) { shots.add('rot'); await sleep(200); await fast.screenshot({ path: `${OUT}/mg-paillou-rot.png` }); } }
+          else if (s.id === 'chope' && s.fill < 0.5 && !shots.has('chope')) { shots.add('chope'); await fast.screenshot({ path: `${OUT}/mg-paillou-telephone.png` }); }
+        }
+        await sleep(12);
+      }
+      if (held) await fast.mouse.up();
+      const a = await st(fast);
+      check(a.n >= 3 && a.cleans >= 2 && a.burps >= 1 && a.score > 300, `paillou : le rapide enchaîne ${JSON.stringify(a)}`);
+      await slow.setViewport({ width: 375, height: 600, isMobile: true, hasTouch: true });
+      await slow.bringToFront(); await sleep(300);
+      check(await slow.evaluate(() => document.querySelector('.paillou-burp').getBoundingClientRect().bottom <= innerHeight), 'paillou : bouton visible sur un petit téléphone');
+      const q = await area(slow);
+      await slow.mouse.move(q.x + q.width / 2, q.y + q.height * 0.9); await slow.mouse.down(); await slow.mouse.move(q.x + q.width / 2, q.y + q.height * 0.35); await sleep(500);
+      await slow.screenshot({ path: `${OUT}/mg-paillou-deborde.png` });
+      await slow.mouse.up();
+      const z = await st(slow); check(z.spilled > 20, `paillou : trop penché, ça déborde ${JSON.stringify(z)}`);
+      await slow.evaluate(() => { window.__paillou.sim.gas = 0.6; });
+      await slow.click('.paillou-burp'); check((await st(slow)).burps === 1, 'paillou : vrai appui sur le bouton = rot');
+      await fast.bringToFront();
+      await fast.waitForFunction(() => window.__paillou.fx.finaleAt && Date.now() - window.__paillou.fx.finaleAt > 1500, { polling: 30, timeout: 30000 });
+      await fast.screenshot({ path: `${OUT}/mg-paillou-final.png` });
     } else if (id === 'granit') {
       // le lent creuse au centre puis tape 3 fois sur le diamant (3 vies perdues) ; le rapide casse toute la roche en vrais clics
       const tapCenter = async (p, n) => { const b = await (await p.$('.mg-granit canvas')).boundingBox(); for (let k = 0; k < n; k++) { await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(120); } };

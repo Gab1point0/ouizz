@@ -15,6 +15,7 @@ import { RollGame } from './RollGame';
 import { GranitGame } from './GranitGame';
 import { RitualGame } from './RitualGame';
 import { PaulRunner, loadPaul } from './PaulRunner';
+import { PaillouGame } from './PaillouGame';
 
 export interface MinigameProps {
   /** heure (Date.now) de fin de la question : le jeu s'arrête juste avant et envoie le score */
@@ -105,6 +106,11 @@ export const MINIGAMES: MinigameDef[] = [
     id: 'paul', name: 'Cours, Paul, cours !', icon: '💪', unit: 'pts', time: 0, endless: true, Component: PaulRunner, preload: loadPaul,
     pitch: 'Course sans fin en 3D, vue de derrière : Paul, tout en muscles, fuit la police. Change de voie, saute, baisse-toi sous les portiques, prends les rampes pour courir sur les trams. Pièces (100), haltères (300), buckets de poulet (500), des chaussures à ressort pour sauter par-dessus tout et un shaker de protéines qui rend invincible. De plus en plus vite : comptez 1 min 30 à 2 min. Chaque mètre rapporte 1 point et ça accélère. 3 chocs et la police le rattrape.',
     howTo: 'Glissez ⬅ ➡ pour changer de voie, ⬆ pour sauter, ⬇ pour vous baisser. Rampe jaune = toit du tram, chaussures vertes = sauts géants, shaker violet = invincible ! 1 m = 1 pt, pièce 100, haltère 300, bucket 500. Au 3e choc, la police rattrape Paul.',
+  },
+  {
+    id: 'paillou', name: 'Cul sec, Paillou !', icon: '🍺', unit: 'pts', time: 67, Component: PaillouGame,
+    pitch: 'Paillou, petit, blond, bouclé et fier de son bide, vide un maximum de verres en 1 minute. Glisse le doigt vers le haut pour pencher le verre : plus il se vide, plus il faut pencher, mais trop vite et ça déborde. Les gaz montent : rote le plus tard possible… mais pas trop tard ! Demi, pinte, chope, botte, litre, puis le fût.',
+    howTo: 'Glissez vers le haut pour pencher le verre et restez dans la zone verte. Finir sans s’arrêter ni renverser = cul sec, bonus ! La jauge du bouton monte : plus on rote tard, plus ça rapporte, mais si elle déborde, Paillou recrache tout (−100).',
   },
 ];
 
