@@ -95,7 +95,7 @@ try {
       await swipe(0, -1); check(await fast.evaluate(() => { const s = window.__paul.sim; return !s.ground && s.vy > 0; }), 'paul : glisser vers le haut = saut');
       await swipe(0, 1); await fast.waitForFunction(() => window.__paul.sim.rolling, { polling: 10, timeout: 1500 }); check(true, 'paul : glisser vers le bas = plongeon puis roulade');
       // suit le passage prévu : voie libre, saut, roulade, rampe
-      const end = Date.now() + 32000, used = new Set(); let shot = '', moves = 0, roof = 0;
+      const end = Date.now() + 26000, used = new Set(); let shot = '', moves = 0, roof = 0;
       while (Date.now() < end) {
         const go = await fast.evaluate(() => {
           const s = window.__paul.sim;
@@ -113,6 +113,16 @@ try {
         if (go.d) { await swipe(...go.d); moves++; if (go.d[0]) await sleep(60); }
         await sleep(12);
       }
+      // shaker : on en pose un devant Paul et il fonce dans un tram, qui s'envole
+      const smash = await fast.evaluate(async () => {
+        const s = window.__paul.sim, z = s.dist; if (s.over) return null;
+        s.track.obstacles = s.track.obstacles.filter((o) => o.z > z + 90); s.track.items.unshift({ id: 9001, kind: 'shaker', lane: s.lane, z: z + 3, y: s.y });
+        const tram = { id: 9002, kind: 'tram', lane: s.lane, z: z + 24, skin: 1 }; s.track.obstacles.unshift(tram);
+        const lives = s.lives; for (let i = 0; i < 100 && !tram.gone; i++) await new Promise((r) => setTimeout(r, 50));
+        return { gone: tram.gone, same: s.lives === lives, hud: document.querySelector('.paul-power.prot')?.innerText ?? '' };
+      });
+      await fast.screenshot({ path: `${OUT}/mg-paul-shaker.png` });
+      check(smash?.gone && smash.same && /Invincible/.test(smash.hud), `paul : shaker, le tram s’envole ${JSON.stringify(smash)}`);
       console.log('  gestes utiles :', [...used].join(', '), moves);
       check(used.has('saut') && used.has('roulade'), 'paul : sauts et roulades en jeu');
       const a = await st(fast);

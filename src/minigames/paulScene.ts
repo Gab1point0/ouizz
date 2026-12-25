@@ -88,9 +88,19 @@ export function createPaulScene(host: HTMLElement, sim: PaulSim): PaulScene {
 
   // ---- objets de la route
   const haloTex = (rgb: string) => canvasTexture(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, `rgba(${rgb},.85)`); g.addColorStop(0.45, `rgba(${rgb},.35)`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
-  const halos = { spring: new THREE.MeshBasicMaterial({ map: haloTex('70,240,130'), transparent: true, depthWrite: false }), dumbbell: new THREE.MeshBasicMaterial({ map: haloTex('90,180,255'), transparent: true, depthWrite: false }), bucket: new THREE.MeshBasicMaterial({ map: haloTex('255,220,90'), transparent: true, depthWrite: false }) };
+  const halos = { shaker: new THREE.MeshBasicMaterial({ map: haloTex('190,90,255'), transparent: true, depthWrite: false }), spring: new THREE.MeshBasicMaterial({ map: haloTex('70,240,130'), transparent: true, depthWrite: false }), dumbbell: new THREE.MeshBasicMaterial({ map: haloTex('90,180,255'), transparent: true, depthWrite: false }), bucket: new THREE.MeshBasicMaterial({ map: haloTex('255,220,90'), transparent: true, depthWrite: false }) };
   const obsM = new Map<number, THREE.Group>(), itemM = new Map<number, THREE.Group>();
-  const flying: { g: THREE.Group; v: THREE.Vector3; spin: number; t: number }[] = [];
+  const flying: { g: THREE.Group; v: THREE.Vector3; spin: THREE.Vector3; t: number; life: number }[] = [];
+  /** Projette un obstacle : il tourne autour de son centre et s'envole devant Paul. */
+  const launch = (o: Obstacle, power: number) => {
+    const g = obsM.get(o.id); if (!g) return;
+    obsM.delete(o.id);
+    const s = OBS[o.kind], body = g.children[0], piv = new THREE.Group();
+    piv.position.set(0, s.top / 2, -s.len / 2); body.position.set(0, -s.top / 2, s.len / 2);
+    g.children[1].visible = false; piv.add(body); g.add(piv); g.userData.piv = piv;
+    const off = o.lane * LANE - sim.x, dir = Math.abs(off) > 0.8 ? Math.sign(off) : Math.random() < 0.5 ? -1 : 1, heavy = s.len > 2;
+    flying.push({ g, v: power > 1 ? new THREE.Vector3(dir * (heavy ? 7 : 10) * (0.7 + Math.random() * 0.6), heavy ? 21 : 17, -(heavy ? 26 : 22)) : new THREE.Vector3(dir * 5, 7, -16), spin: new THREE.Vector3(-(heavy ? 4.5 : 9), power > 1 ? dir * -2.5 : 0, dir * (heavy ? 3 : 6)), t: 0, life: power > 1 ? 1.9 : 1.4 });
+  };
   const addObs = (o: Obstacle) => { const g = new THREE.Group(); const s = OBS[o.kind]; g.add(models.obstacle(o.kind, o.skin)); const sh = shadow(s.hw * 2.6, s.len * 1.25 + 0.5); sh.position.z = -s.len / 2; g.add(sh); g.position.x = o.lane * LANE; scene.add(g); obsM.set(o.id, g); return g; };
   const addItem = (o: Item) => {
     const g = new THREE.Group(), it = models.item(o.kind);
@@ -113,13 +123,23 @@ export function createPaulScene(host: HTMLElement, sim: PaulSim): PaulScene {
   let nextBit = 0;
   const dummy = new THREE.Object3D(), col = new THREE.Color();
   const burst = (n: number, color: string, x: number, y: number, z: number, f: number) => { for (let i = 0; i < n; i++) { const b = bits[nextBit]; b.p.set(x, y, z); b.v.set((Math.random() - 0.5) * f, Math.random() * f * 0.8, (Math.random() - 0.5) * f); b.t = 0; sparks.setColorAt(nextBit, col.set(color)); nextBit = (nextBit + 1) % 90; } if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true; };
+  // éclair d'explosion, aura de Paul invincible, traits de vitesse
+  const glow = canvasTexture(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 2, 64, 64, 62); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.65)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+  const flash = (color: string) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; scene.add(s); return s; };
+  const booms = Array.from({ length: 4 }, () => ({ s: flash('#ff9a2e'), t: 9 }));
+  booms.forEach((b) => { b.s.material.depthTest = false; });
+  let nextBoom = 0;
+  const aura = flash('#ffd23e');
+  const paulMats = new Set<THREE.MeshStandardMaterial>(); paul.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m && !m.transparent) paulMats.add(m); });
+  const streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025, 0.025, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, fog: false }), 36); streaks.frustumCulled = false; scene.add(streaks);
+  const wind = Array.from({ length: 36 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (2.6 + hash(i) * 3), y: 0.6 + hash(i + 50) * 5.5, z: -hash(i + 90) * 60 }));
   burst(90, '#ffffff', 0, -9, 0, 0); bits.forEach((b) => { b.t = 9; });
 
   // ---- caméra
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
   let shake = 0, stumble = 0, tilt = 0, phase = 0, copX = 0, copZ = 6, camX = 0, time = 0, wasIntro = true;
   let copNear = 0; // le policier revient tout près juste après un choc
-  let copDist = 3.4, camY = 0, squash = 0, lift = 0;
+  let copDist = 3.4, camY = 0, squash = 0, lift = 0, bulk = 1;
   // chemin de Paul : le policier refait les mêmes sauts, roulades et rampes, un peu après
   type Step = { d: number; x: number; y: number; f: number; k: Pose; ph: number };
   let trail: Step[] = [];
@@ -135,16 +155,26 @@ export function createPaulScene(host: HTMLElement, sim: PaulSim): PaulScene {
       if (e.t === 'item') {
         const g = itemM.get(e.item.id); if (g) { scene.remove(g); itemM.delete(e.item.id); }
         const k = e.item.kind;
-        pop({ coin: '+100', dumbbell: '+300', bucket: '+500', spring: 'BOING !' }[k], { coin: '#e39300', dumbbell: '#1f6fe0', bucket: '#d3122a', spring: '#16a34a' }[k], k === 'coin' ? 0.55 : 0.95);
-        burst(k === 'coin' ? 5 : 16, { coin: '#ffd23e', dumbbell: '#7cc4ff', bucket: '#ffb347', spring: '#5df08d' }[k], e.item.lane * LANE, e.item.y + 1, 0, 5);
+        pop({ coin: '+100', dumbbell: '+300', bucket: '+500', spring: 'BOING !', shaker: 'PROT !' }[k], { coin: '#e39300', dumbbell: '#1f6fe0', bucket: '#d3122a', spring: '#16a34a', shaker: '#7c3aed' }[k], k === 'coin' ? 0.55 : 0.95);
+        burst(k === 'coin' ? 5 : 16, { coin: '#ffd23e', dumbbell: '#7cc4ff', bucket: '#ffb347', spring: '#5df08d', shaker: '#c084fc' }[k], e.item.lane * LANE, e.item.y + 1, 0, 5);
+        if (k === 'shaker') { bulk = 1.35; copNear = 0; }
+      } else if (e.t === 'smash') {
+        const o = e.obstacle, big = OBS[o.kind].len > 2;
+        if (!obsM.has(o.id)) addObs(o);
+        obsM.get(o.id)!.position.z = -(o.z - sim.dist);
+        launch(o, 2);
+        shake = Math.max(shake, big ? 0.7 : 0.35);
+        const h = Math.min(1.5, OBS[o.kind].top * 0.6);
+        burst(big ? 26 : 14, '#ffb02e', sim.x, sim.y + h, -1, big ? 13 : 9); burst(big ? 12 : 6, '#ffffff', sim.x, sim.y + h, -1, 9);
+        const b = booms[nextBoom]; nextBoom = (nextBoom + 1) % 4; b.t = 0; b.s.position.set(sim.x, sim.y + h, -1.2); b.s.userData.big = big ? 7.5 : 4.5;
+        pop(big ? 'BOUM !' : 'PAF !', '#ea580c', 0.75);
       } else if (e.t === 'jump') { if (e.spring) burst(10, '#5df08d', sim.x, sim.y + 0.1, 0.2, 4);
       } else if (e.t === 'land') { squash = Math.min(1, e.fall / 3); if (e.fall > 1) burst(e.fall > 2.5 ? 12 : 5, '#d9d2c4', sim.x, sim.y + 0.08, 0.1, 3 + e.fall * 0.5);
       } else if (e.t === 'hit') {
         shake = 1; stumble = 1; copNear = 1;
         pop('AÏE !', '#e02424', 0.95);
         burst(18, '#ffffff', sim.x, sim.y + 1, -0.4, 6);
-        const g = obsM.get(e.obstacle.id);
-        if (g && OBS[e.obstacle.kind].len < 2) { obsM.delete(e.obstacle.id); flying.push({ g, v: new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 5, 7, -16), spin: 9, t: 0 }); }
+        if (OBS[e.obstacle.kind].len < 2) launch(e.obstacle, 1);
       }
     },
     update(dt, intro, over) {
@@ -158,7 +188,7 @@ export function createPaulScene(host: HTMLElement, sim: PaulSim): PaulScene {
       const seen = new Set<number>();
       for (const o of sim.track.obstacles) {
         if (o.z > d + VIEW) break;
-        if (o.hit && OBS[o.kind].len < 2) continue;
+        if (o.gone || (o.hit && OBS[o.kind].len < 2)) continue;
         seen.add(o.id);
         const g = obsM.get(o.id) ?? addObs(o);
         g.position.z = -(o.z - d);
@@ -177,7 +207,7 @@ export function createPaulScene(host: HTMLElement, sim: PaulSim): PaulScene {
         const s = g.children[0]; s.rotation.y = time * (o.kind === 'coin' ? 4 : 2) - o.z * 0.35; s.position.y = 0.95 + Math.sin(time * 4 + o.z) * 0.07;
       }
       for (const [id, g] of itemM) if (!seenI.has(id)) { scene.remove(g); itemM.delete(id); }
-      for (let i = flying.length - 1; i >= 0; i--) { const f = flying[i]; f.t += dt; f.v.y -= 22 * dt; f.g.position.addScaledVector(f.v, dt); f.g.children[0].rotation.x -= f.spin * dt; f.g.children[0].rotation.z += f.spin * 0.6 * dt; f.g.children[1].visible = false; if (f.t > 1.4) { scene.remove(f.g); flying.splice(i, 1); } }
+      for (let i = flying.length - 1; i >= 0; i--) { const f = flying[i]; f.t += dt; f.v.y -= 22 * dt; f.g.position.addScaledVector(f.v, dt); const r = (f.g.userData.piv as THREE.Group).rotation; r.x += f.spin.x * dt; r.y += f.spin.y * dt; r.z += f.spin.z * dt; if (f.t > f.life) { scene.remove(f.g); flying.splice(i, 1); } }
 
       // Paul
       stumble = Math.max(0, stumble - dt * 1.7); shake = Math.max(0, shake - dt * 2.4);
@@ -189,7 +219,17 @@ export function createPaulScene(host: HTMLElement, sim: PaulSim): PaulScene {
       squash = Math.max(0, squash - dt * 5);
       const py = over >= 0 ? sim.y * Math.max(0, 1 - over * 3) : sim.y;
       paul.root.position.set(sim.x, py + lift, 0);
-      paul.root.scale.set(1 + squash * 0.1, 1 - squash * 0.16, 1 + squash * 0.1);
+      // shaker : Paul gonfle et brille de toutes les couleurs ; ça clignote à la fin
+      const power = over < 0 && sim.powered, ending = sim.superUntil - sim.time < 1.8 && Math.floor(sim.time * 9) % 2 === 0;
+      bulk += ((power ? 1.28 : 1) - bulk) * Math.min(1, dt * 7);
+      paul.root.scale.set(bulk * (1 + squash * 0.1), bulk * (1 - squash * 0.16), bulk * (1 + squash * 0.1));
+      for (const m of paulMats) { if (power && !ending) { m.emissive.setHSL((time * 1.1) % 1, 1, 0.5); m.emissiveIntensity = 0.13 + 0.07 * Math.sin(time * 18); } else m.emissiveIntensity = 0; }
+      aura.visible = power && !ending; aura.position.set(sim.x, sim.y + 1.6, 0.1); aura.scale.setScalar(3 + Math.sin(time * 16) * 0.15); aura.material.opacity = 0.6; aura.material.color.setHSL((time * 1.1 + 0.12) % 1, 1, 0.6);
+      for (const b of booms) { b.t += dt; b.s.visible = b.t < 0.32; if (b.s.visible) { const k = b.t / 0.32; b.s.scale.setScalar((b.s.userData.big as number) * (0.35 + k * 0.9)); b.s.material.opacity = 1 - k * k; } }
+      // traits de vitesse : à partir de 24 m/s, de plus en plus nets
+      const fast = over < 0 && intro >= 1 ? Math.max(0, Math.min(1, (speed - 22) / 26)) : 0;
+      streaks.visible = fast > 0; (streaks.material as THREE.MeshBasicMaterial).opacity = 0.55 * fast;
+      if (fast > 0) { wind.forEach((w, i) => { w.z += speed * 1.25 * dt; if (w.z > 5) { w.z -= 62; } dummy.position.set(w.x + camX, w.y + camY, w.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1.5 + fast * 5); dummy.updateMatrix(); streaks.setMatrixAt(i, dummy.matrix); }); streaks.instanceMatrix.needsUpdate = true; }
       paul.root.rotation.set(0, -tilt * 0.38, -tilt * 0.2);
       if (over >= 0) setPose(paul, 'caught', time * 7);
       else if (!running) setPose(paul, 'flex', time * 5);
@@ -206,7 +246,7 @@ export function createPaulScene(host: HTMLElement, sim: PaulSim): PaulScene {
 
       // le policier : visible au départ, tout près après un choc, il ne lâche plus quand il ne reste qu'une vie
       if (intro >= 1) copNear = Math.max(0, copNear - dt / 4.5);
-      const far = sim.lives >= 3 ? (sim.time < 3 ? 3.3 : 8.5) : sim.lives === 2 ? (copNear > 0 ? 2.75 : 3.7) : 2.75;
+      const far = sim.powered ? 8.5 : sim.lives >= 3 ? (sim.time < 3 ? 3.3 : 8.5) : sim.lives === 2 ? (copNear > 0 ? 2.75 : 3.7) : 2.75;
       const goal = over >= 0 ? 0.12 : intro < 1 ? 3.4 + (1 - ease(intro * 1.6)) * 3 : far;
       copDist += (goal - copDist) * Math.min(1, dt * (over >= 0 ? 5 : 1.8));
       copZ = copDist;
@@ -225,7 +265,7 @@ export function createPaulScene(host: HTMLElement, sim: PaulSim): PaulScene {
       sparks.instanceMatrix.needsUpdate = true;
 
       // caméra : de face au départ (on voit Paul et ses lunettes), puis derrière lui ; de face à nouveau à la capture
-      camX += (sim.x * 0.72 - camX) * Math.min(1, dt * 9);
+      camX += (sim.x * 0.72 - camX) * Math.min(1, dt * (9 + speed * 0.12));
       // la caméra monte franchement avec les toits, et seulement un peu pendant un saut
       const wantY = over >= 0 ? 0 : sim.floor * 0.92 + (sim.y - sim.floor) * (sim.springs ? 0.6 : 0.28);
       camY += (wantY - camY) * Math.min(1, dt * 7);
@@ -242,7 +282,7 @@ export function createPaulScene(host: HTMLElement, sim: PaulSim): PaulScene {
         look.set(sim.x + 0.4 * k + (backLook.x - sim.x) * (1 - k), backLook.y + (1.22 - backLook.y) * k, backLook.z * (1 - k) * (1 - k));
       } else { eye.copy(back); look.copy(backLook); }
       if (shake > 0) { eye.x += Math.sin(time * 71) * 0.14 * shake; eye.y += Math.sin(time * 93) * 0.12 * shake; }
-      camera.fov = 66 + (intro >= 1 && over < 0 ? Math.min(9, (speed - 11) * 0.42) : 0); // on sent la vitesse
+      camera.fov = 66 + (intro >= 1 && over < 0 ? Math.min(13, (speed - 11) * 0.34) : 0); // on sent la vitesse
       camera.updateProjectionMatrix();
       camera.position.copy(eye); camera.lookAt(look);
       if (wasIntro && intro >= 1) wasIntro = false;

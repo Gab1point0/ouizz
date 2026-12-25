@@ -415,6 +415,22 @@ function itemGroup(kind: ItemKind, mat: THREE.Material): THREE.Group {
       for (const z of [-0.18, -0.1, -0.02]) b.add(box(), '#ffffff', [x, 0.165 + (z + 0.1) * 0.25, z], [0.16, 0.025, 0.035]);
     }
     g.add(new THREE.Mesh(b.done(), mat));
+  } else if (kind === 'shaker') {
+    // shaker de protéines : gobelet clair, dose de poudre au chocolat visible, couvercle violet à clapet
+    const tex = canvasTexture(1024, 384, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 384); g.addColorStop(0, '#f3f0fb'); g.addColorStop(0.24, '#f3f0fb'); g.addColorStop(0.27, '#b07a4c'); g.addColorStop(1, '#8a5630');
+      c.fillStyle = g; c.fillRect(0, 0, 1024, 384);
+      c.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 40; i++) c.fillRect((i * 1024) / 40, 330 - (i % 5) * 55, 12, 5);
+      for (let i = 0; i < 2; i++) {
+        const x = 256 + i * 512;
+        c.fillStyle = '#7c3aed'; c.beginPath(); c.roundRect(x - 176, 120, 352, 190, 30); c.fill();
+        c.fillStyle = '#fff'; c.font = '900 104px "Arial Black", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('PROT', x, 192, 320); c.font = '900 58px "Arial Black", Arial, sans-serif'; c.fillText('× 100', x, 272, 300);
+      }
+    });
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.22, 0.72, 28, 1, true), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.2 })));
+    const b = new Bake().add(cyl(28), '#7c3aed', [0, 0.41, 0], [0.31, 0.13, 0.31]).add(cyl(28, 0.86), '#5b21b6', [0, 0.51, 0], [0.29, 0.08, 0.29]).add(cyl(16), '#facc15', [0.1, 0.6, 0], [0.09, 0.12, 0.09]).add(box(), '#facc15', [-0.08, 0.57, 0], [0.26, 0.05, 0.12]).add(cyl(24), '#6f4526', [0, -0.35, 0], [0.22, 0.03, 0.22]);
+    b.add(new THREE.TorusGeometry(0.12, 0.022, 8, 20, Math.PI), '#5b21b6', [0, 0.55, 0.05]);
+    const m = new THREE.Group(); m.add(new THREE.Mesh(b.done(), mat)); g.add(m);
   } else {
     // bucket de poulet : rayures rouges et blanches, pilons qui dépassent
     const tex = canvasTexture(1024, 256, (c) => {

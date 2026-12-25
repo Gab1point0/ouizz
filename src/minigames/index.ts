@@ -103,8 +103,8 @@ export const MINIGAMES: MinigameDef[] = [
   },
   {
     id: 'paul', name: 'Cours, Paul, cours !', icon: '💪', unit: 'pts', time: 0, endless: true, Component: PaulRunner, preload: loadPaul,
-    pitch: 'Course sans fin en 3D, vue de derrière : Paul, tout en muscles, fuit la police. Change de voie, saute, baisse-toi sous les portiques, prends les rampes pour courir sur les trams. Pièces (100), haltères (300), buckets de poulet (500), et des chaussures à ressort pour sauter par-dessus tout. Chaque mètre rapporte 1 point et ça accélère. 3 chocs et la police le rattrape.',
-    howTo: 'Glissez ⬅ ➡ pour changer de voie, ⬆ pour sauter, ⬇ pour vous baisser. Rampe jaune = toit du tram, chaussures vertes = sauts géants ! 1 m = 1 pt, pièce 100, haltère 300, bucket 500. Au 3e choc, la police rattrape Paul.',
+    pitch: 'Course sans fin en 3D, vue de derrière : Paul, tout en muscles, fuit la police. Change de voie, saute, baisse-toi sous les portiques, prends les rampes pour courir sur les trams. Pièces (100), haltères (300), buckets de poulet (500), des chaussures à ressort pour sauter par-dessus tout et un shaker de protéines qui rend invincible. De plus en plus vite : comptez 1 min 30 à 2 min. Chaque mètre rapporte 1 point et ça accélère. 3 chocs et la police le rattrape.',
+    howTo: 'Glissez ⬅ ➡ pour changer de voie, ⬆ pour sauter, ⬇ pour vous baisser. Rampe jaune = toit du tram, chaussures vertes = sauts géants, shaker violet = invincible ! 1 m = 1 pt, pièce 100, haltère 300, bucket 500. Au 3e choc, la police rattrape Paul.',
   },
 ];
 

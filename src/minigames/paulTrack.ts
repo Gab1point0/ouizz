@@ -1,12 +1,12 @@
 // « Cours, Paul, cours ! » : parcours, règles et points (aucun dessin ici, tout est testé par paulTrack.test.ts).
 // Trois voies (-1 gauche, 0 milieu, 1 droite), distances en mètres. Le parcours est tiré d'une graine : même route pour tous.
 // Paul change de voie, saute (barrières, poubelles, voitures), roule sous les portiques, monte sur les trams par les rampes ;
-// les chaussures à ressort le font sauter plus haut que tout.
+// les chaussures à ressort le font sauter plus haut que tout, le shaker de protéines le rend invincible (tout s'envole).
 
 export const LANE = 2.5; // largeur d'une voie
 export const LIVES = 3;
-/** 1 point par mètre ; ce que Paul ramasse (les chaussures à ressort donnent un pouvoir, pas de points). */
-export const POINTS = { coin: 100, dumbbell: 300, bucket: 500, spring: 0 } as const;
+/** 1 point par mètre ; ce que Paul ramasse (ressorts et shaker donnent un pouvoir, pas de points). */
+export const POINTS = { coin: 100, dumbbell: 300, bucket: 500, spring: 0, shaker: 0 } as const;
 export type ItemKind = keyof typeof POINTS;
 export type ObsKind = 'barrier' | 'bins' | 'car' | 'van' | 'bus' | 'tram' | 'beam' | 'ramp';
 /** longueur, demi-largeur, hauteur (m) ; `under` = on passe dessous à cette hauteur ; `z` = son avant, côté Paul. */
@@ -15,11 +15,11 @@ export const OBS: Record<ObsKind, { len: number; hw: number; top: number; under?
   van: { len: 5.4, hw: 1, top: 2.2 }, bus: { len: 13, hw: 1.1, top: 3.18 }, tram: { len: 12, hw: 1.12, top: 3.3 },
   beam: { len: 0.5, hw: 1.15, top: 2.35, under: 1.15 }, ramp: { len: 6, hw: 1.1, top: 3.3 },
 };
-export interface Obstacle { id: number; kind: ObsKind; lane: number; z: number; skin: number; hit?: boolean }
+export interface Obstacle { id: number; kind: ObsKind; lane: number; z: number; skin: number; hit?: boolean; /** envoyé dans les airs par Paul invincible */ gone?: boolean }
 /** `y` = hauteur du sol sous l'objet (0 = route, 3,3 = toit d'un tram). */
 export interface Item { id: number; kind: ItemKind; lane: number; z: number; y: number; got?: boolean }
 
-export const LANE_TIME = 0.17; // s pour changer de voie
+export const LANE_TIME = 0.17; // s pour changer de voie, au départ
 const HALF = 0.34; // demi-largeur de Paul
 const DEPTH = 0.3;
 const FIRST = 32; // premiers obstacles
@@ -27,9 +27,12 @@ const G = 36, SPRING_G = 50; // avec les ressorts : plus haut mais plus vif, pou
 /** hauteur d'un saut normal (au-dessus d'une voiture, pas d'une camionnette) et avec les ressorts (plus haut qu'un tram) */
 export const JUMP = 1.85, SPRING_JUMP = 4.8;
 export const SPRING_TIME = 12; // s
+export const SHAKER_TIME = 7; // s
 export const ROLL_TIME = 0.6; // s
-/** durée d'un saut normal */
-export const JUMP_TIME = 2 * Math.sqrt((2 * JUMP) / G);
+/** Plus Paul va vite, plus ses gestes sont vifs (sinon un saut durerait plus longtemps que l'écart entre deux obstacles). */
+const quick = (v: number) => 1 + Math.max(0, v - 12) / 40;
+/** durée d'un saut normal à la vitesse v */
+export const jumpTime = (v: number) => 2 * Math.sqrt((2 * JUMP) / (G * quick(v)));
 const STEP_UP = 0.35; // petite marge : on se rattrape sur un toit frôlé
 const TALL = 1.75, SMALL = 0.9;
 
@@ -40,10 +43,11 @@ export function rng(seed: number) {
 /** Même route pour tous les joueurs d'une soirée, une nouvelle chaque jour (change à midi UTC). */
 export const seedOfDay = (now = Date.now()) => Math.floor((now + 43200000) / 86400000) * 7919;
 
-/** Vitesse de Paul (m/s) selon la distance : accélère toujours, de moins en moins vite. */
-export const speedAt = (d: number) => 11.5 + 24 * (d / (d + 1600));
+/** Vitesse de Paul (m/s) selon la distance. En temps, elle double toutes les 55 s environ :
+ *  12 au départ, 17 à 30 s, 25 à 1 min, 37 à 1 min 30, 54 à 2 min (partie visée : 1 min 30 à 2 min). */
+export const speedAt = (d: number) => Math.min(80, 12 + d / 80);
 /** Temps (s) entre deux rangées d'obstacles : la difficulté ne s'arrête jamais de monter. */
-export const gapTime = (d: number) => 0.5 + 0.95 * Math.exp(-d / 1900);
+export const gapTime = (d: number) => 0.4 + 1.04 * Math.exp(-d / 1400);
 
 export type Act = 'run' | 'jump' | 'duck' | 'ramp';
 /** Fabrique la route au fur et à mesure. Chaque rangée garde toujours un passage : voie libre, saut, roulade ou rampe. */
@@ -57,6 +61,7 @@ export class Track {
   private lane = 0;
   private id = 1;
   private spring = 170;
+  private shaker = 330;
   constructor(seed: number) { this.r = rng(seed); this.line(0, 12, 4); }
 
   private item(kind: ItemKind, lane: number, z: number, y = 0) { this.items.push({ id: this.id++, kind, lane, z, y }); }
@@ -112,7 +117,7 @@ export class Track {
       if (r() < 0.6) {
         if (act === 'duck') this.line(lane, z - 2.2, 3);
         // pièces en arc de cercle au-dessus de l'obstacle
-        else for (const t of [-0.6, 0, 0.6]) this.item('coin', lane, z + 0.35 + t * (JUMP_TIME / 2) * speedAt(z), JUMP * (1 - t * t) * 0.85);
+        else for (const t of [-0.6, 0, 0.6]) this.item('coin', lane, z + 0.35 + t * (jumpTime(speedAt(z)) / 2) * speedAt(z), JUMP * (1 - t * t) * 0.85);
       }
     }
     this.safe.push({ z, end, lane, act });
@@ -122,7 +127,8 @@ export class Track {
     const a = end + gap * (act === 'ramp' ? 0.5 : 0.36), room = gap * 0.3;
     const k = r();
     const any = Math.floor(r() * 3) - 1;
-    if (z > this.spring) { this.item('spring', lane, a + room * 0.4); this.spring = z + 380 + r() * 260; }
+    if (z > this.spring) { this.item('spring', lane, a + room * 0.4); this.spring = z + 420 + z * 0.3 + r() * 260; }
+    else if (z > this.shaker) { this.item('shaker', lane, a + room * 0.4); this.shaker = z + 560 + z * 0.3 + r() * 260; }
     else if (k < 0.13) this.item('bucket', any, a + room * 0.4);
     else if (k < 0.34) this.item('dumbbell', any, a + room * 0.4);
     else if (k < 0.8) this.line(any, a, Math.max(2, Math.min(4, Math.floor(room / 2.4) + 1)), Math.min(2.4, room / 2));
@@ -141,7 +147,7 @@ export class Track {
 }
 
 export type PaulEvent = { t: 'item'; item: Item } | { t: 'hit'; obstacle: Obstacle; side: boolean } | { t: 'move'; dir: number }
-  | { t: 'jump'; spring: boolean } | { t: 'roll' } | { t: 'land'; fall: number } | { t: 'unspring' } | { t: 'caught' };
+  | { t: 'jump'; spring: boolean } | { t: 'roll' } | { t: 'land'; fall: number } | { t: 'smash'; obstacle: Obstacle } | { t: 'unspring' } | { t: 'unsuper' } | { t: 'caught' };
 
 export class PaulSim {
   track: Track;
@@ -157,12 +163,14 @@ export class PaulSim {
   ground = true;
   rollUntil = -1;
   springUntil = -1;
+  /** shaker de protéines : invincible jusque-là */
+  superUntil = -1;
   lives = LIVES;
   /** fin de l'invulnérabilité après un choc (temps du jeu) */
   invUntil = 0;
   hitAt = -99;
   bonus = 0;
-  got: Record<ItemKind, number> = { coin: 0, dumbbell: 0, bucket: 0, spring: 0 };
+  got: Record<ItemKind, number> = { coin: 0, dumbbell: 0, bucket: 0, spring: 0, shaker: 0 };
   over = false;
   events: PaulEvent[] = [];
   private g = G;
@@ -175,9 +183,10 @@ export class PaulSim {
   get meters() { return Math.floor(this.dist); }
   get score() { return this.meters + this.bonus; }
   get rolling() { return this.time < this.rollUntil; }
+  get powered() { return this.time < this.superUntil; }
   get springs() { return this.time < this.springUntil; }
   /** Vitesse réelle : cassée juste après un choc, elle revient en une seconde et demie. */
-  get speed() { const k = Math.min(1, (this.time - this.hitAt) / 1.5); return speedAt(this.dist) * (0.45 + 0.55 * k); }
+  get speed() { const k = Math.min(1, (this.time - this.hitAt) / 1.5); return speedAt(this.dist) * (this.powered ? 1.15 : 0.45 + 0.55 * k); }
 
   move(dir: -1 | 1) {
     if (this.over) return;
@@ -189,7 +198,7 @@ export class PaulSim {
   jump() {
     if (this.over) return;
     if (!this.ground && (this.vy > 0 || this.time - this.leftAt > 0.09)) { this.wantJump = this.time + 0.17; return; }
-    this.g = this.springs ? SPRING_G : G;
+    this.g = (this.springs ? SPRING_G : G) * quick(this.speed);
     this.vy = Math.sqrt(2 * this.g * (this.springs ? SPRING_JUMP : JUMP));
     this.ground = false; this.leftAt = -1; this.peak = this.y; this.rollUntil = -1; this.wantJump = -1; this.wantRoll = false;
     this.events.push({ t: 'jump', spring: this.springs });
@@ -198,7 +207,7 @@ export class PaulSim {
   roll() {
     if (this.over) return;
     this.wantJump = -1;
-    if (!this.ground) { this.vy = Math.min(this.vy, -21); this.wantRoll = true; return; }
+    if (!this.ground) { this.vy = Math.min(this.vy, -21 * quick(this.speed)); this.wantRoll = true; return; }
     this.rollUntil = this.time + ROLL_TIME;
     this.events.push({ t: 'roll' });
   }
@@ -219,11 +228,13 @@ export class PaulSim {
 
   step(dt: number) {
     if (this.over) return;
-    const sprung = this.springs;
+    const sprung = this.springs, strong = this.powered;
     this.time += dt;
     if (sprung && !this.springs) this.events.push({ t: 'unspring' });
+    // fin du shaker : un court répit pour se replacer
+    if (strong && !this.powered) { this.invUntil = Math.max(this.invUntil, this.time + 0.9); this.events.push({ t: 'unsuper' }); }
     this.dist += this.speed * dt;
-    const goal = this.lane * LANE, v = (LANE / LANE_TIME) * dt;
+    const goal = this.lane * LANE, v = (LANE / LANE_TIME) * Math.sqrt(quick(this.speed)) * dt;
     this.x = Math.abs(goal - this.x) <= v ? goal : this.x + Math.sign(goal - this.x) * v;
     const { track: t, dist: d } = this;
     t.extend(d + 200);
@@ -231,7 +242,7 @@ export class PaulSim {
     // hauteur : saut, chute, rampe, toits
     this.floor = this.support();
     if (this.ground) {
-      if (this.floor < this.y - 0.1) { this.ground = false; this.vy = 0; this.g = G; this.leftAt = this.time; this.peak = this.y; }
+      if (this.floor < this.y - 0.1) { this.ground = false; this.vy = 0; this.g = G * quick(this.speed); this.leftAt = this.time; this.peak = this.y; }
       else this.y = this.floor;
     }
     if (!this.ground) {
@@ -248,17 +259,22 @@ export class PaulSim {
       if (!it.got && Math.abs(it.z - d) < 1.1 && Math.abs(it.lane * LANE - this.x) < 1.15 && Math.abs(it.y - this.y) < 1.25) {
         it.got = true; this.got[it.kind]++; this.bonus += POINTS[it.kind];
         if (it.kind === 'spring') this.springUntil = this.time + SPRING_TIME;
+        if (it.kind === 'shaker') this.superUntil = this.time + SHAKER_TIME;
         this.events.push({ t: 'item', item: it });
       }
     }
-    if (this.time < this.invUntil) return;
+    if (this.time < this.invUntil && !this.powered) return;
+    const reach = this.powered ? 0.9 : DEPTH; // invincible : l'obstacle s'envole au moment où il le touche
     for (const o of t.obstacles) {
       const s = OBS[o.kind];
       if (o.z > d + 2) break;
-      if (o.hit || d + DEPTH < o.z || d - DEPTH > o.z + s.len || Math.abs(o.lane * LANE - this.x) > s.hw + HALF) continue;
+      if (o.hit || d + reach < o.z || d - DEPTH > o.z + s.len || Math.abs(o.lane * LANE - this.x) > s.hw + HALF) continue;
       // au-dessus (ou dessous) : ça passe
       if (o.kind === 'ramp' ? this.topOf(o) - this.y <= 0.9 : this.y >= s.top - STEP_UP) continue;
       if (s.under && this.y + (this.rolling ? SMALL : TALL) < s.under) continue;
+      // invincible sur une rampe : on finit de monter, sans faire exploser le tram juste avant d'arriver sur son toit
+      if (this.powered && this.ground && this.floor > 0 && o.z > d) continue;
+      if (this.powered) { o.hit = o.gone = true; this.events.push({ t: 'smash', obstacle: o }); continue; }
       // de côté : Paul était déjà le long de l'obstacle et s'est rabattu dessus → il rebondit
       const side = this.lane === o.lane && this.from !== o.lane && Math.abs(this.x - goal) > 0.3 && d - o.z > 0.9;
       this.lives--;
