@@ -1,5 +1,6 @@
 // « Flap Emile » : la forêt. Fond en couches (brume, troncs, rayons de lumière), arbres en bas, lianes en haut.
-// Tout est dessiné une seule fois dans des images au lancement, puis recopié à chaque image du jeu (fluide sur téléphone).
+// Tout est dessiné une seule fois dans des images au lancement, puis recopié à chaque image du jeu (fluide sur téléphone) :
+// jamais de dégradé calculé pendant la partie, les halos plein écran prenaient à eux seuls 80 % du temps de dessin.
 import { sprite, type FlapSprites, type Sprite } from './flapArt';
 
 type C = CanvasRenderingContext2D;
@@ -191,7 +192,7 @@ const MOODS: Record<ForestStyle, Mood> = {
 const T = 540; // largeur d'une bande, qui se répète sans raccord
 const band = (h: number, dpr: number, draw: (c: C) => void) => sprite(T, h, dpr, (c) => { for (const k of [-1, 0, 1]) { c.save(); c.translate(k * T, 0); draw(c); c.restore(); } });
 
-function makeForest(style: ForestStyle, dpr: number, H: number, ground: number) {
+function makeForest(style: ForestStyle, dpr: number, W: number, H: number, ground: number) {
   const m = MOODS[style];
   const woods = (seed: number, n: number, w: number, cols: string[], canopyH: number, bush: number, detail: boolean) => (c: C) => {
     const r = rng(seed);
@@ -225,37 +226,48 @@ function makeForest(style: ForestStyle, dpr: number, H: number, ground: number) 
     for (let l = 0; l < 4; l++) for (let i = 0; i < 150; i++) { const x = r() * T; c.fillStyle = m.grass[l]; leaf(c, x, y0 + 7 - l, 14 - l * 2 + r() * 5, -Math.PI / 2 + (r() - 0.5) * 1.1, 0.16); }
     for (let i = 0; i < 7; i++) { const x = (i + 0.2 + r() * 0.6) * (T / 7); if (i % 2) { mushroom(c, x, y0 + 5, 1.15, m.night ? '#4fe0d0' : '#e2453c', m.out, m.night); mushroom(c, x + 11, y0 + 6, 0.75, m.night ? '#8f9bff' : '#ef7a3c', m.out, m.night); } else for (let k = 0; k < 3; k++) { const X = x + k * 9, Y = y0 - 7 - r() * 6; c.strokeStyle = m.grass[1]; c.lineWidth = 1.6; c.beginPath(); c.moveTo(X, y0 + 4); c.lineTo(X, Y); c.stroke(); c.fillStyle = m.night ? '#c8b6ff' : ['#ffffff', '#ffd6ec', '#ffe57a'][i % 3]; for (let p = 0; p < 5; p++) { c.beginPath(); c.arc(X + Math.cos(p * 1.257) * 2.6, Y + Math.sin(p * 1.257) * 2.6, 2.1, 0, 7); c.fill(); } c.fillStyle = '#f5a623'; c.beginPath(); c.arc(X, Y, 1.6, 0, 7); c.fill(); } }
   };
-  return { m, far: band(H, dpr, woods(5, 13, 13, m.far, 70, 34, false)), mid: band(H, dpr, woods(9, 6, 22, m.mid, 54, 40, false)), near: band(H, dpr, woods(14, 3, 34, m.near, 40, 40, true)), canopy: band(46, dpr, canopy), floor: band(H - ground + 40, dpr, floor) };
+  // lumières fixes : ciel, halo derrière les arbres, halo de devant + rayons (deux images qui scintillent en décalé), brume du sol, poussière
+  const glow = (c: C, a: number, q: number) => { const g = c.createRadialGradient(W * 0.62, 170, 5, W * 0.62, 170, q); g.addColorStop(0, `rgba(${m.glow},${a})`); g.addColorStop(1, `rgba(${m.glow},0)`); c.fillStyle = g; c.fillRect(0, 0, W, ground); };
+  const beams = (c: C, odd: number) => { for (let i = odd; i < 5; i += 2) { const x = 40 + i * 92, w = 16 + (i % 3) * 13, g = c.createLinearGradient(0, 0, 0, ground); g.addColorStop(0, `rgba(${m.ray},${m.night ? 0.12 : 0.27})`); g.addColorStop(1, `rgba(${m.ray},0)`); c.fillStyle = g; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + w, 0); c.lineTo(x + w * 2 - 120, ground); c.lineTo(x - 140, ground); c.closePath(); c.fill(); } };
+  const light = {
+    sky: sprite(W, H, dpr, (c) => { const g = c.createLinearGradient(0, 0, 0, ground); m.sky.forEach((col, i) => g.addColorStop(i / 2, col)); c.fillStyle = g; c.fillRect(0, 0, W, H); }),
+    back: sprite(W, ground, dpr, (c) => glow(c, 0.75, 210)),
+    front: sprite(W, ground, dpr, (c) => { glow(c, 0.35, 240); beams(c, 0); }),
+    rays: sprite(W, ground, dpr, (c) => beams(c, 1)),
+    fog: sprite(W, 130, dpr, (c) => { const g = c.createLinearGradient(0, 0, 0, 130); g.addColorStop(0, `rgba(${m.glow},0)`); g.addColorStop(1, `rgba(${m.glow},${m.night ? 0.16 : 0.34})`); c.fillStyle = g; c.fillRect(0, 0, W, 130); }),
+    mote: sprite(14, 14, dpr, (c) => { const q = m.night ? 2 : 1.3; for (const [k, a] of [[3, 0.25], [1, 1]]) { c.fillStyle = `rgba(${m.dust},${a})`; c.beginPath(); c.arc(7, 7, q * k, 0, 7); c.fill(); } }),
+  };
+  return { m, light, far: band(H, dpr, woods(5, 13, 13, m.far, 70, 34, false)), mid: band(H, dpr, woods(9, 6, 22, m.mid, 54, 40, false)), near: band(H, dpr, woods(14, 3, 34, m.near, 40, 40, true)), canopy: band(46, dpr, canopy), floor: band(H - ground + 40, dpr, floor) };
 }
 
 // ---------------------------------------------------------------- assemblage
 export interface Forest { bg: ReturnType<typeof makeForest>; trees: Sprite[]; roots: Sprite; vines: Sprite[][] }
 /** Tout le décor d'un moment de la journée (arbres et lianes prennent sa lumière). */
-export function makeForestSprites(style: ForestStyle, dpr: number, H: number, ground: number): Forest {
-  const bg = makeForest(style, dpr, H, ground);
+export function makeForestSprites(style: ForestStyle, dpr: number, W: number, H: number, ground: number): Forest {
+  const bg = makeForest(style, dpr, W, H, ground);
   const tinted = (w: number, h: number, draw: (c: C) => void) => sprite(w, h, dpr, (c) => { draw(c); if (bg.m.tint) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = bg.m.tint; c.fillRect(0, 0, w, h); } });
   return { bg, trees: [1, 2, 3].map((s) => tinted(TW, TH, (c) => geant(c, s))), roots: tinted(150, 80, roots), vines: VINE_CYCLE.map((v) => [1, 2].map((s) => tinted(VW, VH, (c) => VINES[v](c, s)))) };
 }
 /** Force le téléphone à préparer les images maintenant (sinon à-coup la première fois qu'elles apparaissent). */
-export function warm(c: C, f: Forest) { c.globalAlpha = 0.5; for (const s of [f.bg.far, f.bg.mid, f.bg.near, f.bg.canopy, f.bg.floor, f.roots, ...f.trees, ...f.vines.flat()]) c.drawImage(s.cv, 0, 0, s.w, s.h); c.globalAlpha = 1; }
+export function warm(c: C, f: Forest) { c.globalAlpha = 0.5; for (const s of [...Object.values(f.bg.light), f.bg.far, f.bg.mid, f.bg.near, f.bg.canopy, f.bg.floor, f.roots, ...f.trees, ...f.vines.flat()]) c.drawImage(s.cv, 0, 0, s.w, s.h); c.globalAlpha = 1; }
 /** Décor à dessiner : `a`, plus `b` par-dessus à l'opacité `k` pendant un fondu (mêmes formes, seules les couleurs changent). */
 export interface Scene { a: Forest; b: Forest; k: number }
 function both(c: C, s: Scene, draw: (f: Forest) => void) { draw(s.a); if (s.k > 0) { c.globalAlpha = s.k; draw(s.b); c.globalAlpha = 1; } }
-function strip(c: C, s: Sprite, scroll: number, y: number, W: number) { for (let x = -(((scroll % T) + T) % T); x < W; x += T) c.drawImage(s.cv, x, y, s.w, s.h); }
+/** Bande qui défile, posée pile sur les pixels de l'écran : entre deux pixels, la recopie coûte 15 fois plus cher. */
+function strip(c: C, s: Sprite, scroll: number, y: number, W: number) { const k = s.cv.width / s.w; for (let x = -Math.round((((scroll % T) + T) % T) * k) / k; x < W; x += T) c.drawImage(s.cv, x, y, s.w, s.h); }
 
-export function drawForest(c: C, s: Scene, scroll: number, W: number, H: number, ground: number, t: number) {
-  const glow = (m: Mood, a: number, q: number) => { const g = c.createRadialGradient(W * 0.62, 170, 5, W * 0.62, 170, q); g.addColorStop(0, `rgba(${m.glow},${a})`); g.addColorStop(1, `rgba(${m.glow},0)`); c.fillStyle = g; c.fillRect(0, 0, W, ground); };
+export function drawForest(c: C, s: Scene, scroll: number, W: number, _H: number, ground: number, t: number) {
+  const put = (i: Sprite, x: number, y: number) => c.drawImage(i.cv, x, y, i.w, i.h);
   // les lumières se mélangent en dosant leur force, les images en se superposant
-  const lights = (draw: (m: Mood, k: number) => void) => { if (s.k < 1) draw(s.a.bg.m, 1 - s.k); if (s.k > 0) draw(s.b.bg.m, s.k); };
-  both(c, s, ({ bg: { m } }) => { const sky = c.createLinearGradient(0, 0, 0, ground); sky.addColorStop(0, m.sky[0]); sky.addColorStop(0.5, m.sky[1]); sky.addColorStop(1, m.sky[2]); c.fillStyle = sky; c.fillRect(0, 0, W, H); });
-  both(c, s, (f) => strip(c, f.bg.far, scroll * 0.1, 0, W)); lights((m, k) => glow(m, 0.75 * k, 210));
-  both(c, s, (f) => strip(c, f.bg.mid, scroll * 0.24, 0, W)); lights((m, k) => glow(m, 0.35 * k, 240));
-  // rayons de lumière entre les troncs
-  lights((m, k) => { for (let i = 0; i < 5; i++) { const x = 40 + i * 92 + Math.sin(t / 4200 + i * 2) * 10, w = 16 + (i % 3) * 13, a = k * (m.night ? 0.13 : 0.3) * (0.7 + 0.3 * Math.sin(t / 1700 + i * 1.7)); const g = c.createLinearGradient(0, 0, 0, ground); g.addColorStop(0, `rgba(${m.ray},${a})`); g.addColorStop(1, `rgba(${m.ray},0)`); c.fillStyle = g; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + w, 0); c.lineTo(x + w * 2 - 120, ground); c.lineTo(x - 140, ground); c.closePath(); c.fill(); } });
-  both(c, s, (f) => strip(c, f.bg.near, scroll * 0.45, 0, W));
-  lights((m, k) => { const fog = c.createLinearGradient(0, ground - 130, 0, ground); fog.addColorStop(0, `rgba(${m.glow},0)`); fog.addColorStop(1, `rgba(${m.glow},${k * (m.night ? 0.16 : 0.34)})`); c.fillStyle = fog; c.fillRect(0, ground - 130, W, 130); });
+  const lights = (draw: (f: Forest['bg'], k: number) => void) => { if (s.k < 1) draw(s.a.bg, 1 - s.k); if (s.k > 0) draw(s.b.bg, s.k); c.globalAlpha = 1; };
+  const lit = (a: number, pick: (l: Forest['bg']['light']) => Sprite, y = 0) => lights((f, k) => { c.globalAlpha = a * k; put(pick(f.light), 0, y); });
+  both(c, s, (f) => put(f.bg.light.sky, 0, 0));
+  both(c, s, (f) => strip(c, f.bg.far, scroll * 0.1, 0, W)); lit(1, (l) => l.back);
+  both(c, s, (f) => strip(c, f.bg.mid, scroll * 0.24, 0, W));
+  lit(0.86 + 0.14 * Math.sin(t / 1700), (l) => l.front); lit(0.7 + 0.3 * Math.sin(t / 1300 + 2), (l) => l.rays);
+  both(c, s, (f) => strip(c, f.bg.near, scroll * 0.45, 0, W)); lit(1, (l) => l.fog, ground - 130);
   // poussière de lumière (lucioles la nuit)
-  lights((m, k) => { for (let i = 0; i < 18; i++) { const x = (((i * 71.7 - scroll * (0.3 + (i % 4) * 0.12)) % (W + 20)) + W + 20) % (W + 20) - 10, y = 40 + ((i * 53) % 360) + Math.sin(t / 900 + i) * 9, a = k * (0.35 + 0.45 * Math.sin(t / 420 + i * 2.1)), q = m.night ? 2 : 1.3; if (a <= 0) continue; c.fillStyle = `rgba(${m.dust},${a * 0.25})`; c.beginPath(); c.arc(x, y, q * 3, 0, 7); c.fill(); c.fillStyle = `rgba(${m.dust},${a})`; c.beginPath(); c.arc(x, y, q, 0, 7); c.fill(); } });
+  lights((f, k) => { for (let i = 0; i < 18; i++) { const a = k * (0.35 + 0.45 * Math.sin(t / 420 + i * 2.1)); if (a <= 0) continue; const x = (((i * 71.7 - scroll * (0.3 + (i % 4) * 0.12)) % (W + 20)) + W + 20) % (W + 20) - 10, y = 40 + ((i * 53) % 360) + Math.sin(t / 900 + i) * 9; c.globalAlpha = a; put(f.light.mote, x - 7, y - 7); } });
 }
 /** `v` : hasard (variante de dessin) ; `vine` : style de lianes (indice de VINE_CYCLE). */
 export interface Obstacle { x: number; w: number; gapTop: number; gapBottom: number; v: number; vine: number; monkey: boolean; throwing: boolean }

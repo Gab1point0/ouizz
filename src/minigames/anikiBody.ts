@@ -142,20 +142,35 @@ export function volleyball(c: C, r: number) {
 
 const UP = -Math.PI / 2; // couché, visage vers le ciel
 // ---------------------------------------------------------------- la pose : tête sur un ballon, chevilles croisées
-/** squash 0..1 = le ventre s'écrase au rebond ; belly = rayon actuel du ventre (respiration). volley = ballon de volley en oreiller, et les « Z » se dessinent à part (Aniki y est retourné). */
-export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r, volley = false) {
-  const br = Math.max(-1, Math.min(1, (belly - BELLY.r) / 9));
-  c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+/** Ce qui passe derrière le ventre : cheveux, ballon, jambes. */
+function behind(c: C, volley: boolean) {
   c.fillStyle = 'rgba(40,10,20,.3)'; c.beginPath(); c.ellipse(186, GROUND + 3, 142, 6.5, 0, 0, 7); c.fill();
   hair(c, [[76, 34, 9], [64, 34, 11], [55, 22, 12], [44, 9, 11], [24, 5, 8], [4, 4, 2]]); hair(c, [[60, 26, 6], [50, 12, 7], [34, 8, 6], [18, 10, 1.5]]);
   if (volley) place(c, 86, 12, 0.5, 1, () => volleyball(c, 12.4)); else place(c, 86, 12, 0.5, 1, () => { oval(c, 0, 0, 12.4, 12.4, '#ef7d26', 0, 2.1); oval(c, -3, -5, 5, 3.4, 'rgba(255,220,160,.45)', 0.4); line(c, 'M-12 0L12 0M0 -12L0 12M-8.6 -8.6Q-2 0 -8.6 8.6M8.6 -8.6Q2 0 8.6 8.6', OUT, 1.5); });
   leg(c, [[212, 14, 27], [250, 11, 22], [282, 9, 16]], JEAN2); shoe(c, 299, 9, UP + 0.1, '#b3202c', '#7f121e', 0.95);
   hips(c); leg(c, [[212, 15, 28], [248, 19, 23], [276, 24, 16]], JEAN); shoe(c, 292, 27, UP + 0.34, '#e8323c', '#a81a26', 0.95);
-  torso(c, belly, squash, 34 + br); smiley(c, belly, squash);
+}
+/** Ce qui passe devant : cou, tête, bras. */
+function before(c: C, squash: number, br: number) {
   tube(c, [[103, 29, 21], [116, 24, 24]], SKIN, true, 0); // cou épais
   place(c, 92, 36, UP + 0.36, 1.02, () => { head(c, squash); line(c, 'M15.4 13.2Q17.4 14.6 16.6 17.4', 'rgba(185,230,255,.95)', 1.5); }); elastic(c, 67, 35, 0.1, 6);
   tube(c, [[121, 21, 21], [133, 8, 17], [146, 6.5, 12]], SKIN, true); line(c, `M124 ${Y(12)}Q130 ${Y(17)} 132 ${Y(23)}`, 'rgba(150,92,0,.5)', 1.6); // épaule et biceps
   hand(c, 153, 7 + br * 0.4, -0.08, SKIN, 0.92);
+}
+/** Aniki dort : seul son ventre bouge. Le reste peut être dessiné une fois et recopié (le dessin complet coûte 4 ms par image). k = finesse. */
+export interface AnikiCache { back: HTMLCanvasElement; front: HTMLCanvasElement }
+const CX = -6, CY = GROUND - 66, CW = 340, CH = 78;
+export function cacheAniki(k: number, volley: boolean): AnikiCache {
+  const make = (draw: (c: C) => void) => { const cv = document.createElement('canvas'); cv.width = Math.ceil(CW * k); cv.height = Math.ceil(CH * k); const c = cv.getContext('2d')!; c.scale(cv.width / CW, cv.height / CH); c.translate(-CX, -CY); c.lineJoin = 'round'; c.lineCap = 'round'; draw(c); return cv; };
+  return { back: make((c) => behind(c, volley)), front: make((c) => before(c, 0, 0)) };
+}
+/** squash 0..1 = le ventre s'écrase au rebond ; belly = rayon actuel du ventre (respiration). volley = ballon de volley en oreiller, et les « Z » se dessinent à part (Aniki y est retourné). */
+export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r, volley = false, cache?: AnikiCache) {
+  const br = Math.max(-1, Math.min(1, (belly - BELLY.r) / 9));
+  c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+  if (cache) c.drawImage(cache.back, CX, CY, CW, CH); else behind(c, volley);
+  torso(c, belly, squash, 34 + br); smiley(c, belly, squash);
+  if (cache && squash < 0.02) c.drawImage(cache.front, CX, CY, CW, CH); else before(c, squash, br);
   if (!volley) drawZzz(c, t, 112, 66);
   c.restore();
 }

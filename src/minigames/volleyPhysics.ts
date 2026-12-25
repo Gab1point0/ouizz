@@ -7,10 +7,13 @@ export { TICK };
 export const W = 520;
 export const H = 424;
 export const GROUND = 374;
+/** Ce que montre l'écran : plus large que le terrain, surtout à gauche, pour que le doigt puisse tirer loin derrière le serveur avant le bord du téléphone. */
+export const VIEW = { x: -180, y: H - 530, w: W + 180, h: 530 };
 export const BALL_R = 9;
 export const GRAVITY = 0.00105;
 export const POWER = 0.0034; // vitesse (px/ms) par px tiré
 export const MAX_PULL = 170;
+export const PULL_WIDTH = 560; // px tirés par largeur d'écran : la force maximale tient entre le ballon et le bord gauche (vérifié par les tests)
 export const SERVE = { x: 38, y: GROUND - 114 };
 /** Terrain : notre moitié à gauche du filet, celle d'Aniki à droite. */
 export const NET = { x: 235, h: 98 };

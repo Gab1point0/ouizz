@@ -1,6 +1,7 @@
 // Dessins de « Junior : le roi de la récep » (vue de côté) : gymnase, terrain avec ses zones de points, filet et joueurs articulés.
 // Aniki, Junior et le ballon de volley sont dans anikiBody.ts. Les joueurs sont des personnages inventés.
-import { BALL_R, GROUND, H, HALF, NET, REACH, THREE, W } from './volleyPhysics';
+import { BALL_R, GROUND, H, HALF, NET, REACH, THREE, VIEW, W } from './volleyPhysics';
+import { volleyball } from './anikiBody';
 
 type C = CanvasRenderingContext2D;
 const OUT = '#1d1420';
@@ -15,39 +16,40 @@ const LEFT = NET.x - HALF, RIGHT = NET.x + HALF;
 /** Décor fixe, dessiné une fois. */
 export function makeGym(k: number): HTMLCanvasElement {
   const cv = document.createElement('canvas');
-  cv.width = Math.ceil(W * k); cv.height = Math.ceil(H * k);
+  cv.width = Math.round(VIEW.w * k); cv.height = Math.round(VIEW.h * k);
   const c = cv.getContext('2d')!;
-  c.scale(k, k);
-  const wall = c.createLinearGradient(0, 0, 0, GROUND); wall.addColorStop(0, '#1d2b53'); wall.addColorStop(0.6, '#31508a'); wall.addColorStop(1, '#4a6fa8');
-  c.fillStyle = wall; c.fillRect(0, 0, W, H);
+  c.scale(k, k); c.translate(-VIEW.x, -VIEW.y);
+  const X0 = VIEW.x, Y0 = VIEW.y;
+  const wall = c.createLinearGradient(0, Y0, 0, GROUND); wall.addColorStop(0, '#1d2b53'); wall.addColorStop(0.6, '#31508a'); wall.addColorStop(1, '#4a6fa8');
+  c.fillStyle = wall; c.fillRect(X0, Y0, VIEW.w, VIEW.h);
   // charpente et projecteurs
-  c.strokeStyle = 'rgba(12,18,40,.55)'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 6); c.lineTo(W, 6); c.moveTo(0, 32); c.lineTo(W, 32); c.stroke();
-  c.lineWidth = 2.4; c.beginPath(); for (let x = -10; x < W; x += 28) { c.moveTo(x, 32); c.lineTo(x + 14, 6); c.lineTo(x + 28, 32); } c.stroke();
-  for (const x of [90, 260, 430]) {
-    const g = c.createLinearGradient(0, 38, 0, GROUND); g.addColorStop(0, 'rgba(255,248,214,.34)'); g.addColorStop(1, 'rgba(255,248,214,0)');
-    c.fillStyle = g; c.beginPath(); c.moveTo(x - 14, 40); c.lineTo(x + 14, 40); c.lineTo(x + 105, GROUND); c.lineTo(x - 105, GROUND); c.fill();
-    c.fillStyle = '#fff7d6'; c.strokeStyle = OUT; c.lineWidth = 2; c.beginPath(); c.roundRect(x - 17, 32, 34, 9, 4); c.fill(); c.stroke();
+  c.strokeStyle = 'rgba(12,18,40,.55)'; c.lineWidth = 5; c.beginPath(); c.moveTo(X0, Y0 + 6); c.lineTo(W, Y0 + 6); c.moveTo(X0, Y0 + 32); c.lineTo(W, Y0 + 32); c.stroke();
+  c.lineWidth = 2.4; c.beginPath(); for (let x = X0 - 10; x < W; x += 28) { c.moveTo(x, Y0 + 32); c.lineTo(x + 14, Y0 + 6); c.lineTo(x + 28, Y0 + 32); } c.stroke();
+  for (const x of [-80, 90, 260, 430]) {
+    const g = c.createLinearGradient(0, Y0 + 38, 0, GROUND); g.addColorStop(0, 'rgba(255,248,214,.34)'); g.addColorStop(1, 'rgba(255,248,214,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(x - 14, Y0 + 40); c.lineTo(x + 14, Y0 + 40); c.lineTo(x + 105, GROUND); c.lineTo(x - 105, GROUND); c.fill();
+    c.fillStyle = '#fff7d6'; c.strokeStyle = OUT; c.lineWidth = 2; c.beginPath(); c.roundRect(x - 17, Y0 + 32, 34, 9, 4); c.fill(); c.stroke();
   }
   // tribunes et public
   const skins = ['#f3cfa6', '#d9a066', '#8a5a3a', '#f7dcc0', '#b77b4b'], tops = ['#e4572e', '#f4b62c', '#2fbf71', '#6d5bd0', '#e86aa6', '#3aa7d9', '#f2f2f2'];
-  for (let r = 0; r < 4; r++) {
+  for (let r = -2; r < 4; r++) {
     const y = GROUND - 164 + r * 31;
-    c.fillStyle = r % 2 ? '#22386a' : '#1c2f5b'; c.fillRect(0, y + 12, W, 33);
-    for (let i = 0; i < 25; i++) {
-      const n = r * 40 + i; if (rnd(n) < 0.16) continue;
+    c.fillStyle = r % 2 ? '#22386a' : '#1c2f5b'; c.fillRect(X0, y + 12, VIEW.w, 33);
+    for (let i = -9; i < 25; i++) {
+      const n = r * 40 + i + 200; if (rnd(n) < 0.16) continue;
       const x = i * 21.5 + (r % 2 ? 10 : 0) + rnd(n + 9) * 5, yy = y + rnd(n + 3) * 4;
       c.fillStyle = tops[Math.floor(rnd(n + 5) * 7)]; c.beginPath(); c.roundRect(x - 8, yy + 8, 16, 16, 6); c.fill();
       c.fillStyle = skins[Math.floor(rnd(n + 7) * 5)]; c.beginPath(); c.arc(x, yy + 2, 6.2, 0, 7); c.fill();
       c.fillStyle = ['#2a1a12', '#5b3a1c', '#111', '#c08a3a'][Math.floor(rnd(n + 11) * 4)]; c.beginPath(); c.arc(x, yy + 0.5, 6.4, Math.PI, 0); c.fill();
     }
   }
-  c.fillStyle = 'rgba(20,30,66,.42)'; c.fillRect(0, GROUND - 182, W, 142); // le public reste en retrait
+  c.fillStyle = 'rgba(20,30,66,.42)'; c.fillRect(X0, GROUND - 244, VIEW.w, 204); // le public reste en retrait
   // panneau publicitaire
-  c.fillStyle = '#101a38'; c.fillRect(0, GROUND - 44, W, 32); c.fillStyle = '#ffd83d'; c.fillRect(0, GROUND - 44, W, 2.5);
+  c.fillStyle = '#101a38'; c.fillRect(X0, GROUND - 44, VIEW.w, 32); c.fillStyle = '#ffd83d'; c.fillRect(X0, GROUND - 44, VIEW.w, 2.5);
   c.font = '900 15px "Arial Black", Arial, sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = '#fff';
-  c.fillText('JUNIOR', 128, GROUND - 27.5); c.fillStyle = '#ffd83d'; c.fillText('LE ROI DE LA RÉCEP', 378, GROUND - 27.5);
+  c.fillText('OUIZZ', -44, GROUND - 27.5); c.fillText('JUNIOR', 128, GROUND - 27.5); c.fillStyle = '#ffd83d'; c.fillText('LE ROI DE LA RÉCEP', 378, GROUND - 27.5);
   // sol : dégagement bleu, terrain, zones de points de notre côté
-  const fl = c.createLinearGradient(0, BACK, 0, H); fl.addColorStop(0, '#2c6e9e'); fl.addColorStop(1, '#1d4d74'); c.fillStyle = fl; c.fillRect(0, BACK, W, H - BACK);
+  const fl = c.createLinearGradient(0, BACK, 0, H); fl.addColorStop(0, '#2c6e9e'); fl.addColorStop(1, '#1d4d74'); c.fillStyle = fl; c.fillRect(X0, BACK, VIEW.w, H - BACK);
   c.fillStyle = '#e07b3c'; quad(c, NET.x, RIGHT); c.fill();
   c.fillStyle = '#f0a52f'; quad(c, LEFT, NET.x - THREE); c.fill();
   c.fillStyle = COL['3m']; quad(c, NET.x - THREE, NET.x); c.fill();
@@ -56,7 +58,13 @@ export function makeGym(k: number): HTMLCanvasElement {
   for (const x of [NET.x - THREE, NET.x, NET.x + THREE]) { c.beginPath(); c.moveTo(px(x, false), BACK); c.lineTo(px(x, true), FRONT); c.stroke(); }
   // ce que vaut chaque zone
   const tag = (x: number, a: string, b: string, col: string) => { c.font = '900 15px "Arial Black", Arial, sans-serif'; c.fillStyle = col; c.fillText(a, x, FRONT + 10); c.font = '700 9.5px Arial, sans-serif'; c.fillStyle = 'rgba(255,255,255,.9)'; c.fillText(b, x, FRONT + 20.5); };
-  tag(px(NET.x - THREE / 2, true), '+3', '3 mètres', '#8df0b6'); tag(px((LEFT + NET.x - THREE) / 2, true), '+1', 'fond de terrain', '#ffd46b'); tag(28, '0', 'dehors', '#ffb3b3');
+  tag(px(NET.x - THREE / 2, true), '+3', '3 mètres', '#8df0b6'); tag(px((LEFT + NET.x - THREE) / 2, true), '+1', 'fond de terrain', '#ffd46b'); tag(-62, '0', 'dehors', '#ffb3b3');
+  // chariot de ballons, au fond de notre côté
+  c.lineCap = 'round'; c.lineJoin = 'round'; c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(-122, GROUND + 3, 34, 4.5, 0, 0, 7); c.fill();
+  for (const [x, y] of [[-138, -43], [-121, -45], [-105, -43], [-129, -56], [-112, -57]]) { c.save(); c.translate(x, GROUND + y); c.rotate(x); volleyball(c, 9.5); c.restore(); }
+  c.beginPath(); c.moveTo(-150, GROUND - 40); c.lineTo(-94, GROUND - 40); c.lineTo(-100, GROUND - 12); c.lineTo(-144, GROUND - 12); c.closePath(); c.fillStyle = '#e8453c'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 2.4; c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-143, GROUND - 33); c.lineTo(-101, GROUND - 33); c.stroke();
+  for (const x of [-138, -106]) { c.strokeStyle = OUT; c.lineWidth = 3; c.beginPath(); c.moveTo(x, GROUND - 12); c.lineTo(x, GROUND - 5); c.stroke(); c.fillStyle = '#39405a'; c.lineWidth = 2; c.beginPath(); c.arc(x, GROUND - 1, 4.6, 0, 7); c.fill(); c.stroke(); }
   return cv;
 }
 
@@ -64,7 +72,7 @@ export function makeGym(k: number): HTMLCanvasElement {
 export function flashZone(c: C, zone: keyof typeof COL, k: number) {
   if (k <= 0) return;
   c.save(); c.globalAlpha = k * 0.75; c.fillStyle = zone === 'dehors' ? '#ff5a5a' : '#fff';
-  if (zone === '3m') quad(c, NET.x - THREE, NET.x); else if (zone === 'fond') quad(c, LEFT, NET.x - THREE); else quad(c, -20, LEFT);
+  if (zone === '3m') quad(c, NET.x - THREE, NET.x); else if (zone === 'fond') quad(c, LEFT, NET.x - THREE); else quad(c, VIEW.x, LEFT);
   c.fill(); c.restore();
 }
 /** Où la passe doit arriver : en vert, le smash tombera dans les 3 mètres. */

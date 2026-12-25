@@ -199,6 +199,8 @@ export function drawGoast(c: C, x: number, y: number, s: number, alpha: number, 
 // ---------------------------------------------------------------- sons (tous synthétisés)
 let ac: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
+// iPhone : poser le doigt ne suffit pas à autoriser le son, il faut le relever
+if (typeof window !== 'undefined') for (const e of ['pointerup', 'touchend']) window.addEventListener(e, () => { if (ac && ac.state !== 'running') void ac.resume().catch(() => {}); }, { capture: true, passive: true });
 /** À appeler pendant un geste : les navigateurs bloquent le son avant. */
 export function wakeAudio(): AudioContext | null {
   try {
@@ -209,18 +211,18 @@ export function wakeAudio(): AudioContext | null {
   } catch { return null; }
 }
 export const readyAudio = () => (ac && noise && ac.state === 'running' && isSoundEnabled() ? ac : null);
-export function tone(c: AudioContext, type: OscillatorType, f0: number, f1: number, vol: number, at: number, dur: number, attack = 0.01) {
+export function tone(c: AudioContext, type: OscillatorType, f0: number, f1: number, vol: number, at: number, dur: number, attack = 0.01, out: AudioNode = c.destination) {
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+  o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.05);
 }
-export function whoosh(c: AudioContext, f0: number, f1: number, vol: number, dur: number, at = 0) {
+export function whoosh(c: AudioContext, f0: number, f1: number, vol: number, dur: number, at = 0, out: AudioNode = c.destination) {
   const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + at;
   s.buffer = noise; s.loop = true; b.type = 'bandpass'; b.Q.value = 1.6;
   b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(b).connect(g).connect(c.destination); s.start(t); s.stop(t + dur + 0.05);
+  s.connect(b).connect(g).connect(out); s.start(t); s.stop(t + dur + 0.05);
 }
 /** Dessin accepté : flamme qui s'allume + cloche lugubre (plus aiguë si c'est précis). */
 export function sndOk(precision: number) {

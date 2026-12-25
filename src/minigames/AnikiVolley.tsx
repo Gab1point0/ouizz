@@ -3,10 +3,10 @@
 // dans les 3 mètres = 3 points, fond de terrain = 1 point, dehors = 0. Règles dans volleyPhysics.ts, dessins dans volleyArt.ts.
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
-import { BALL_R, BELLY, GROUND, H, K, MAX_PULL, NET, POINTS, SERVE, START, TICK, W, plan, predict, radius, serve, step, type Attack, type Ball, type Miss, type Zone } from './volleyPhysics';
+import { BALL_R, BELLY, GROUND, H, K, MAX_PULL, NET, POINTS, PULL_WIDTH, SERVE, START, TICK, VIEW, W, plan, predict, radius, serve, step, type Attack, type Ball, type Miss, type Zone } from './volleyPhysics';
 import { COL, drawImpact, drawNet, drawPlayer, drawTarget, drawTrail, flashZone, KITS, makeGym, mix, POSES, run, type Mood, type Pose } from './volleyArt';
 import { BELLY as BELLY0, GROUND as GROUND0 } from './anikiPhysics';
-import { drawAniki, drawZzz, volleyball } from './anikiBody';
+import { cacheAniki, drawAniki, drawZzz, volleyball } from './anikiBody';
 import { popText } from './anikiArt';
 import { readyAudio, tone, wakeAudio, whoosh } from './goastArt';
 import { COUNTDOWN } from './countdown';
@@ -23,7 +23,7 @@ interface St {
 }
 const rest = (): Ball => ({ x: SERVE.x, y: SERVE.y, vx: 0, vy: 0, rot: 0 });
 const NEVER = -1e6;
-const fresh = (): St => ({ clock: 0, acc: 0, mode: 'aim', ball: rest(), drag: null, pull: { x: 0, y: 0 }, servedAt: NEVER, setAt: NEVER, steps: 0, attack: null, hitAt: NEVER, landAt: NEVER, endAt: NEVER, result: null, squashAt: NEVER, netAt: NEVER, score: 0, shots: 0, log: [], pops: [], over: false, cam: { z: 1, x: W / 2 } });
+const fresh = (): St => ({ clock: 0, acc: 0, mode: 'aim', ball: rest(), drag: null, pull: { x: 0, y: 0 }, servedAt: NEVER, setAt: NEVER, steps: 0, attack: null, hitAt: NEVER, landAt: NEVER, endAt: NEVER, result: null, squashAt: NEVER, netAt: NEVER, score: 0, shots: 0, log: [], pops: [], over: false, cam: { z: 1, x: VIEW.x + VIEW.w / 2 } });
 const ease = (k: number) => { const q = Math.max(0, Math.min(1, k)); return q * q * (3 - 2 * q); };
 
 const sound = (kind: 'service' | 'junior' | 'smash' | 'sol' | 'point' | 'rate') => {
@@ -55,7 +55,7 @@ export function AnikiVolley({ endsAt, onFinish }: MinigameProps) {
     return () => clearInterval(id);
   }, [endsAt]);
 
-  const toCanvas = (e: React.PointerEvent) => { const r = canvas.current!.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; };
+  const toCanvas = (e: React.PointerEvent) => { const r = canvas.current!.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * PULL_WIDTH, y: ((e.clientY - r.top) / r.width) * PULL_WIDTH }; };
   const onDown = (e: React.PointerEvent) => {
     const s = st.current;
     wakeAudio();
@@ -74,6 +74,7 @@ export function AnikiVolley({ endsAt, onFinish }: MinigameProps) {
   };
   const onUp = () => {
     const s = st.current;
+    wakeAudio(); // iPhone : le son n'est autorisé qu'au moment où le doigt se relève
     if (!s.drag) return;
     s.drag = null;
     if (Math.hypot(s.pull.x, s.pull.y) < 16) return; // trop court : annulé
@@ -83,11 +84,13 @@ export function AnikiVolley({ endsAt, onFinish }: MinigameProps) {
   };
 
   useEffect(() => {
-    const cv = canvas.current, ctx = cv?.getContext('2d');
+    const cv = canvas.current, ctx = cv?.getContext('2d', { alpha: false });
     if (!cv || !ctx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1) * (360 / W) * 1.15;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    const gym = makeGym(dpr * 1.25);
+    // dpr = pixels par unité, vue large ; ui = la même chose pour les textes, dessinés comme sur un écran de W de large
+    const dpr = (Math.min(2, window.devicePixelRatio || 1) * 414) / VIEW.w;
+    cv.width = Math.round(VIEW.w * dpr); cv.height = Math.round(VIEW.h * dpr);
+    const ui = cv.width / W, WIDE = VIEW.w / W; // WIDE : zoom qui montre tout le terrain, sans la marge de gauche
+    const gym = makeGym(dpr), gymNear = makeGym(dpr * 1.6), aniki = cacheAniki(dpr * K * 1.5, true);
     let raf = 0, last = 0;
     const pop = (s: St, text: string, x: number, y: number, col: string, size: number) => s.pops.push({ text, x, y, t: s.clock, col, size });
     const end = (s: St, zone: Zone | null, why?: Miss | 'sans') => {
@@ -162,21 +165,25 @@ export function AnikiVolley({ endsAt, onFinish }: MinigameProps) {
       if (wall >= t0 + COUNTDOWN && !s.over) setPhase((p) => (p === 'count' ? 'run' : p));
       if (!s.over) { s.acc += dt; while (s.acc >= TICK) { s.acc -= TICK; tick(s); } }
       const t = s.clock, b = s.ball;
-      // caméra : large pour viser et pour le smash, plus près pour la passe
+      // caméra : très large pour viser (place à gauche pour le doigt), le terrain pour le service et le smash, plus près pour la passe
       const near = (s.mode === 'fly' && b.x > NET.x - 20) || s.mode === 'set', hb = GROUND - b.y;
-      const want = near ? Math.max(1, Math.min(1.42, H / (hb + (H - GROUND) + 46))) : 1, q = 1 - Math.exp(-dt / (near ? 190 : 110));
-      s.cam.z += (want - s.cam.z) * q; s.cam.x += ((near ? NET.x + 118 : W / 2) - s.cam.x) * q;
-      const z = s.cam.z, half = W / 2 / z, cx = Math.max(half, Math.min(W - half, s.cam.x));
+      const aim = s.mode === 'aim' || (s.attack !== null && s.mode !== 'set' && s.attack.land > NET.x - 20); // un smash qui sort très loin se voit aussi
+      const want = aim ? 1 : Math.max(1, Math.min(near ? WIDE * 1.42 : WIDE, VIEW.h / (hb + (H - GROUND) + 46))), q = 1 - Math.exp(-dt / (near ? 190 : aim ? 150 : 110));
+      s.cam.z += (want - s.cam.z) * q; if (Math.abs(want - s.cam.z) < 0.002) s.cam.z = want;
+      s.cam.x += ((near ? NET.x + 118 : aim ? VIEW.x + VIEW.w / 2 : W / 2) - s.cam.x) * q;
+      const z = s.cam.z, half = VIEW.w / 2 / z, cx = Math.max(VIEW.x + half, Math.min(W - half, s.cam.x)), scale = dpr * z;
       const jolt = s.landAt > 0 && t - s.landAt < 220 && s.result !== 'dehors' ? (1 - (t - s.landAt) / 220) * 4 * Math.sin(t / 14) : 0;
-      ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cx * z), dpr * (H * (1 - z) + jolt));
+      const ox = (half - cx) * scale, oy = cv.height - H * scale + dpr * jolt;
+      ctx.setTransform(scale, 0, 0, scale, ox, oy);
       // ---- dessin
-      ctx.drawImage(gym, 0, 0, W, H);
+      if (z === 1) { ctx.setTransform(1, 0, 0, 1, 0, 0); if (jolt) ctx.drawImage(gym, 0, 0); ctx.drawImage(gym, 0, Math.round(dpr * jolt)); ctx.setTransform(scale, 0, 0, scale, ox, oy); } // pile sur les pixels : bien plus rapide
+      else ctx.drawImage(z > 1.15 ? gymNear : gym, VIEW.x, VIEW.y, VIEW.w, VIEW.h);
       if (s.mode === 'end' && s.result) flashZone(ctx, s.result, 1 - (t - s.landAt) / 700);
       const who = people(s, wall);
       who.attacker();
       drawNet(ctx, t - s.netAt < 500 ? Math.sin((t - s.netAt) / 45) * (1 - (t - s.netAt) / 500) : 0);
       const sq = Math.max(0, 1 - (t - s.squashAt) / 240);
-      ctx.save(); ctx.translate(BELLY.x, GROUND); ctx.scale(-K, K); ctx.translate(-BELLY0.x, -GROUND0); drawAniki(ctx, Math.sin(sq * Math.PI), wall, radius(t) / K, true); ctx.restore();
+      ctx.save(); ctx.translate(BELLY.x, GROUND); ctx.scale(-K, K); ctx.translate(-BELLY0.x, -GROUND0); drawAniki(ctx, Math.sin(sq * Math.PI), wall, radius(t) / K, true, aniki); ctx.restore();
       ctx.save(); ctx.translate(BELLY.x + 48, GROUND); ctx.scale(K, K); ctx.translate(0, -GROUND0); drawZzz(ctx, wall, 0, 62); ctx.restore();
       who.ours();
       const pulling = s.drag && Math.hypot(s.pull.x, s.pull.y) >= 16;
@@ -192,10 +199,10 @@ export function AnikiVolley({ endsAt, onFinish }: MinigameProps) {
       if (s.attack && s.hitAt > s.servedAt) drawImpact(ctx, s.attack.x, s.attack.y, (t - s.hitAt) / 260, 13);
       if (s.mode === 'end' && s.result) drawImpact(ctx, NET.x - s.attack!.land, GROUND - 3, (t - s.landAt) / 340, 14);
       // ---- textes : hors caméra
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(ui, 0, 0, ui, 0, 0);
       s.log.slice(-10).forEach((r, i) => { ctx.beginPath(); ctx.arc(18 + i * 17, 18, 6, 0, 7); ctx.fillStyle = r === 'rate' ? '#7b8499' : COL[r]; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.stroke(); });
       s.pops = s.pops.filter((p) => t - p.t < 1150);
-      for (const p of s.pops) { const k = (t - p.t) / 1150, on = p.text === 'BOING !'; popText(ctx, p.text, on ? (p.x - cx) * z + W / 2 : p.x, (on ? p.y * z + H * (1 - z) : p.y) - k * 24, p.col, p.size, 1 - k ** 3); }
+      for (const p of s.pops) { const k = (t - p.t) / 1150, on = p.text === 'BOING !'; popText(ctx, p.text, on ? (p.x * scale + ox) / ui : p.x, (on ? (p.y * scale + oy) / ui : p.y) - k * 24, p.col, p.size, 1 - k ** 3); }
       if (s.mode === 'aim' && !s.drag && s.shots === 0 && wall >= t0 + COUNTDOWN) popText(ctx, '👆 Tire en arrière, puis lâche pour servir', W / 2, 78, '#1f2937', 17, 0.8 + Math.sin(wall / 250) * 0.2);
       raf = requestAnimationFrame(frame);
     };
@@ -215,7 +222,7 @@ export function AnikiVolley({ endsAt, onFinish }: MinigameProps) {
         <b>🏐 {score}</b>
       </div>
       <div className="mg-runner-area" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-        <canvas ref={canvas} style={{ width: '100%', aspectRatio: `${W} / ${H}`, display: 'block', borderRadius: 16 }} />
+        <canvas ref={canvas} style={{ width: '100%', aspectRatio: `${VIEW.w} / ${VIEW.h}`, display: 'block', borderRadius: 16 }} />
         {phase === 'count' && <div className="mg-overlay"><div className="mg-count anim-pop" key={count}>{count || 'GO'}</div></div>}
         {phase === 'over' && <div className="mg-overlay"><div className="mg-count" style={{ fontSize: '2em' }}>Fin du match !<br />🏐 {score}</div></div>}
       </div>

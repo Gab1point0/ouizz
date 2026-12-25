@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HALF, landing, MAX_PULL, NET, POINTS, REACH, simulate, THREE, zoneOf } from './volleyPhysics';
+import { HALF, landing, MAX_PULL, NET, POINTS, PULL_WIDTH, REACH, SERVE, simulate, THREE, VIEW, zoneOf } from './volleyPhysics';
 
 describe('Junior : le roi de la récep : règles', () => {
   it('plus la passe est haute et près du filet, plus le smash tombe court', () => {
@@ -23,5 +23,8 @@ describe('Junior : le roi de la récep : règles', () => {
     for (let t = 0; t < 12000; t += 200) { const r = simulate(108, -96, t); seen.add(typeof r === 'string' ? r : r.zone); }
     expect(seen.size).toBeGreaterThanOrEqual(2);
     expect(simulate(108, -96, 1234)).toEqual(simulate(108, -96, 1234));
+  });
+  it('en partant du ballon, le doigt atteint la force maximale avant le bord gauche de l’écran', () => {
+    expect((SERVE.x - VIEW.x) / VIEW.w).toBeGreaterThan(MAX_PULL / PULL_WIDTH);
   });
 });
