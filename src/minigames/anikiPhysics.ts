@@ -15,7 +15,7 @@ export const SLING = { x: 46, y: 300 };
 /** Ventre de Junior : disque rebondissant (seule la partie au-dessus du torse dépasse). */
 export const BELLY = { x: 176, y: 370, r: 44, e: 1.75 }; // e > 1 : trampoline, renvoie la balle plus haut
 export const BREATH = { ms: 3600, amp: 9, calm: 7000, wild: 16000 }; // respiration régulière jusqu'à 7 s, puis de plus en plus irrégulière (au max à 16 s)
-export const HEAD = { x: 92, y: 366, r: 17, e: 0.35 };
+export const HEAD = { x: 92, y: 350, r: 18, e: 0.35 }; // tête relevée, posée sur un ballon
 export const RIM = { y: 178, left: 278, right: 331, r: 3 };
 export const BOARD = { x: 334, top: 104, bottom: 200 };
 

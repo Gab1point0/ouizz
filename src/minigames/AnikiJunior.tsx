@@ -4,7 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
 import { BELLY, GROUND, H, MAX_PULL, RIM, SLING, TICK, W, bellyR, launch, predict, step, type Ball } from './anikiPhysics';
-import { drawAniki, drawBall, drawBand, drawHoop, makeCourt, popText } from './anikiArt';
+import { drawBall, drawBand, drawHoop, makeCourt, popText } from './anikiArt';
+import { drawAniki } from './anikiBody';
 
 import { COUNTDOWN } from './countdown';
 const SAFETY = 700;
@@ -106,7 +107,7 @@ export function AnikiJunior({ endsAt, onFinish }: MinigameProps) {
       // ---- dessin
       ctx.drawImage(court, 0, 0, W, H);
       const sq = Math.max(0, 1 - (wall - s.squashAt) / 220);
-      drawAniki(ctx, Math.sin(sq * Math.PI) * 1, wall, bellyR(s.clock));
+      drawAniki(ctx, Math.sin(sq * Math.PI), wall, bellyR(s.clock));
       // trajectoire prévue si on lâche maintenant : elle bouge avec la respiration de Junior
       if (s.drag && Math.hypot(s.pull.x, s.pull.y) >= 12) {
         const { pts } = predict(s.pull.x, s.pull.y, s.clock, SLING);
