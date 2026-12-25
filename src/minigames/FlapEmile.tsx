@@ -142,9 +142,9 @@ export function FlapEmile({ endsAt, onFinish }: MinigameProps) {
       // décor, arbres, bananes, avion
       ctx.globalAlpha = 1;
       const day = forestAt(s.t);
-      // le réacteur démarre pendant le compte à rebours, monte avec la vitesse et quand on remet les gaz
+      // carillon d'embarquement, puis la jungle selon l'heure
       if (!chimed && wall > t0 + 300) { chimed = true; au.chime(); }
-      if (!s.over) au.frame(wall, day.k > 0.5 ? day.b : day.a, running ? 0.45 + Math.min(0.55, s.t / 90000) : Math.max(0, Math.min(0.45, (wall - t0 - 1800) / 6000)), running ? Math.max(0, Math.min(1, -s.vy / 0.4)) : 0);
+      if (!s.over) au.frame(wall, day.k > 0.5 ? day.b : day.a);
       const scene: Scene = { a: forest(day.a), b: day.k > 0 ? forest(day.b) : forest(day.a), k: day.k };
       drawForest(ctx, scene, s.scroll, W, H, GROUND, wall);
       for (const tr of s.trees) drawObstacle(ctx, scene, sp, { v: tr.v, vine: tr.vine, x: tr.x, w: TREE_W, gapTop: tr.gapY - tr.gap / 2, gapBottom: tr.gapY + tr.gap / 2, monkey: tr.monkey, throwing: !!tr.threwAt && wall - tr.threwAt < 450 }, GROUND, wall);

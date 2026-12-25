@@ -1,4 +1,4 @@
-// « Flap Emile » : les sons, tous synthétisés. Réacteur qui suit l'avion, carillon d'embarquement, notes qui montent à chaque arbre,
+// « Flap Emile » : les sons, tous synthétisés. Pas de bruit de moteur (Gabin l'a trouvé atroce) : carillon d'embarquement, notes qui montent à chaque arbre,
 // singes, bananes, chocs, et une jungle qui change avec l'heure : oiseaux le matin, cigales et toucans le soir, grillons et hibou la nuit.
 import { readyAudio, tone, wakeAudio, whoosh } from './goastArt';
 
@@ -6,8 +6,8 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const GAMME = [0, 2, 4, 7, 9, 12, 14, 16]; // une note plus haute par arbre, puis petite fanfare au 8e (les lianes changent)
 
 export function flapSound() {
-  let bus: GainNode | null = null, engine: { rev: (k: number, climb: number) => void; off: () => void } | null = null;
-  let setAt = 0, birdAt = 0, farAt = 3000, dead = false;
+  let bus: GainNode | null = null;
+  let birdAt = 0, farAt = 3000, dead = false;
 
   /** Sortie du jeu ; créée dès que le navigateur autorise le son. */
   const out = (): [AudioContext, GainNode] | null => {
@@ -17,26 +17,8 @@ export function flapSound() {
     if (!document.hidden) bus.gain.value = 1;
     return [c, bus];
   };
-  const hide = () => { if (bus) bus.gain.value = document.hidden ? 0 : 1; }; // l'image s'arrête en arrière-plan, le réacteur aussi
+  const hide = () => { if (bus) bus.gain.value = document.hidden ? 0 : 1; }; // l'image s'arrête en arrière-plan, le son aussi
   document.addEventListener('visibilitychange', hide);
-
-  /** Réacteur : grondement + souffle + sifflement de turbine. */
-  const start = (c: AudioContext, to: GainNode) => {
-    const g = c.createGain(), lp = c.createBiquadFilter(), t = c.currentTime; g.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 500; lp.connect(g).connect(to);
-    const osc = (type: OscillatorType, f: number, v: number, dst: AudioNode) => { const o = c.createOscillator(), q = c.createGain(); o.type = type; o.frequency.value = f; q.gain.value = v; o.connect(q).connect(dst); o.start(t); return o; };
-    const a = osc('sawtooth', 110, 0.5, lp), b = osc('sawtooth', 111.7, 0.5, lp), w = osc('sine', 880, 0.05, g);
-    const n = c.createBufferSource(), bp = c.createBiquadFilter(), ng = c.createGain(), buf = c.createBuffer(1, c.sampleRate, c.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    n.buffer = buf; n.loop = true; bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.7; ng.gain.value = 0.5; n.connect(bp).connect(ng).connect(g); n.start(t);
-    return {
-      rev: (k: number, climb: number) => {
-        const now = c.currentTime, f = 78 + k * 60 + climb * 34, set = (p: AudioParam, v: number, s: number) => p.setTargetAtTime(v, now, s);
-        set(a.frequency, f, 0.05); set(b.frequency, f * 1.015, 0.05); set(w.frequency, f * 8, 0.09); set(lp.frequency, 380 + k * 420 + climb * 700, 0.05); set(bp.frequency, 500 + k * 500 + climb * 900, 0.06);
-        set(g.gain, Math.min(1, k * 2.2) * (0.055 + climb * 0.04), 0.08);
-      },
-      off: () => { const now = c.currentTime; g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, now, 0.07); for (const o of [a, b, w, n]) o.stop(now + 0.6); },
-    };
-  };
 
   // ---------------------------------------------------------------- jungle
   const chirp = (c: AudioContext, o: GainNode) => {
@@ -52,11 +34,10 @@ export function flapSound() {
 
   wakeAudio();
   return {
-    /** À chaque image. `ms` = horloge, `day` = 0 matin, 1 soir, 2 nuit, `k` = régime du réacteur (0 à 1), `climb` = on remonte (0 à 1). */
-    frame(ms: number, day: number, k: number, climb: number) {
+    /** À chaque image. `ms` = horloge, `day` = 0 matin, 1 soir, 2 nuit. */
+    frame(ms: number, day: number) {
       const q = out(); if (!q) return;
       const [c, o] = q;
-      if (ms - setAt > 40) { setAt = ms; engine ??= start(c, o); engine.rev(k, climb); }
       if (ms > birdAt) { birdAt = ms + (day === 0 ? rnd(350, 1500) : day === 1 ? rnd(500, 1300) : rnd(280, 700)); (day === 0 ? chirp : day === 1 ? (Math.random() < 0.7 ? cicada : chirp) : cricket)(c, o); }
       if (ms > farAt) { if (farAt > 3000) { if (day === 1) toucan(c, o); if (day === 2) owl(c, o); } farAt = ms + rnd(4500, 8000); }
     },
@@ -80,9 +61,9 @@ export function flapSound() {
       if (!last) { for (const at of [0.3, 0.52]) tone(c, 'square', 880, 880, 0.035, at, 0.12, 0.006, o); return; }
       tone(c, 'triangle', 980, 170, 0.2, 0.18, 0.75, 0.03, o); whoosh(c, 900, 160, 0.7, 0.8, 0.86, o); tone(c, 'sine', 120, 36, 0.55, 0.92, 0.5, 0.005, o); tone(c, 'sawtooth', 84, 40, 0.1, 0.92, 0.45, 0.005, o);
     },
-    /** Coupe le réacteur ; le dernier bruit a le temps de finir. */
+    /** Fin de partie ; le dernier bruit a le temps de finir. */
     stop() {
-      if (dead) return; dead = true; engine?.off(); document.removeEventListener('visibilitychange', hide);
+      if (dead) return; dead = true; document.removeEventListener('visibilitychange', hide);
       const b = bus; if (b) window.setTimeout(() => b.disconnect(), 2200);
     },
   };
