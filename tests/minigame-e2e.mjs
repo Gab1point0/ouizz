@@ -86,26 +86,35 @@ try {
       await fast.waitForFunction(() => window.__paul?.sim.time > 0.2, { polling: 50, timeout: 15000 });
       const b = await (await fast.$('.mg-runner-area')).boundingBox();
       check(b.y + b.height <= 844, 'paul : la scène tient dans l’écran du téléphone');
-      const swipe = async (dir) => { const x = b.x + b.width / 2, y = b.y + b.height * 0.7; await fast.mouse.move(x, y); await fast.mouse.down(); await fast.mouse.move(x + dir * 40, y + 3, { steps: 2 }); await fast.mouse.up(); };
+      const swipe = async (dx, dy = 0) => { const x = b.x + b.width / 2, y = b.y + b.height * 0.6; await fast.mouse.move(x, y); await fast.mouse.down(); await fast.mouse.move(x + dx * 40, y + dy * 40); await fast.mouse.up(); };
       const l0 = (await st(fast)).lane;
       await swipe(-1); check((await st(fast)).lane === l0 - 1, 'paul : glisser à gauche');
       await swipe(1); check((await st(fast)).lane === l0, 'paul : glisser à droite');
       await fast.mouse.click(b.x + b.width * 0.8, b.y + b.height * 0.6); check((await st(fast)).lane === l0 + 1, 'paul : toucher le côté droit');
       await fast.mouse.click(b.x + b.width * 0.2, b.y + b.height * 0.6); check((await st(fast)).lane === l0, 'paul : toucher le côté gauche');
-      const end = Date.now() + 22000; let shot = 0, moves = 0;
+      await swipe(0, -1); check(await fast.evaluate(() => { const s = window.__paul.sim; return !s.ground && s.vy > 0; }), 'paul : glisser vers le haut = saut');
+      await swipe(0, 1); await fast.waitForFunction(() => window.__paul.sim.rolling, { polling: 10, timeout: 1500 }); check(true, 'paul : glisser vers le bas = plongeon puis roulade');
+      // suit le passage prévu : voie libre, saut, roulade, rampe
+      const end = Date.now() + 32000, used = new Set(); let shot = '', moves = 0, roof = 0;
       while (Date.now() < end) {
-        const dir = await fast.evaluate(() => {
-          const s = window.__paul.sim, L = { barrier: 0.6, bins: 0.9, car: 4.2, van: 5.4, bus: 13 };
-          if (s.over) return 9;
-          const room = (l) => Math.min(60, ...s.track.obstacles.filter((o) => !o.hit && o.lane === l && o.z + L[o.kind] > s.dist - 0.5).map((o) => Math.max(0, o.z - s.dist)));
-          const best = [-1, 0, 1].sort((x, y) => room(y) - room(x))[0], d = Math.sign(best - s.lane);
-          return d && room(s.lane) < 24 && room(s.lane + d) > 4 ? d : 0;
+        const go = await fast.evaluate(() => {
+          const s = window.__paul.sim;
+          if (s.over) return { over: true };
+          const row = s.track.safe.find((r) => r.end > s.dist - 0.4), t = (row.z - s.dist) / s.speed;
+          const w = window; w.__done ??= 0;
+          if (s.lane !== row.lane) return { d: [Math.sign(row.lane - s.lane), 0], y: s.y };
+          if (w.__done !== row.z && row.act === 'jump' && t < 0.3 && s.ground) { w.__done = row.z; return { d: [0, -1], act: 'saut', y: s.y }; }
+          if (w.__done !== row.z && row.act === 'duck' && t < 0.25) { w.__done = row.z; return { d: [0, 1], act: 'roulade', y: s.y }; }
+          return { y: s.y, act: row.act === 'ramp' && s.floor > 3 ? 'toit' : undefined };
         });
-        if (dir === 9) break;
-        if (dir) { await swipe(dir); moves++; await sleep(200); }
-        await sleep(40);
-        if (!shot && end - Date.now() < 14000) { shot = 1; await fast.screenshot({ path: `${OUT}/mg-paul-telephone.png` }); }
+        if (go.over) break;
+        if (go.act) used.add(go.act);
+        if (go.act === 'toit' && !shot) { shot = 'toit'; await fast.screenshot({ path: `${OUT}/mg-paul-telephone.png` }); }
+        if (go.d) { await swipe(...go.d); moves++; if (go.d[0]) await sleep(60); }
+        await sleep(12);
       }
+      console.log('  gestes utiles :', [...used].join(', '), moves);
+      check(used.has('saut') && used.has('roulade'), 'paul : sauts et roulades en jeu');
       const a = await st(fast);
       check(a.dist > 200 && moves > 3, `paul : le rapide court ${JSON.stringify(a)}`);
       check(a.score === Math.floor(a.dist) + a.got.coin * 100 + a.got.dumbbell * 300 + a.got.bucket * 500, 'paul : points = mètres + objets');

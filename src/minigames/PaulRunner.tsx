@@ -1,10 +1,11 @@
 // « Cours, Paul, cours ! » : course sans fin en 3D vue de derrière, façon Subway Surfers. Paul (très musclé, lunettes,
-// débardeur) change de voie pour éviter les obstacles et ramasser pièces, haltères et buckets ; la police le poursuit.
+// débardeur) change de voie, saute, roule sous les portiques et monte sur les trams par les rampes ; il ramasse pièces,
+// haltères, buckets et chaussures à ressort (sauts géants) ; la police le poursuit.
 // Règles et points : paulTrack.ts (testé). Dessin : paulScene.ts + paulModels.ts, chargés à la demande (three.js).
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
 import { COUNTDOWN } from './countdown';
-import { LIVES, PaulSim, seedOfDay, type PaulEvent } from './paulTrack';
+import { LIVES, PaulSim, SPRING_TIME, seedOfDay, type PaulEvent } from './paulTrack';
 import type { PaulScene } from './paulScene';
 import { readyAudio, tone, wakeAudio, whoosh } from './goastArt';
 
@@ -23,8 +24,13 @@ function sound(e: PaulEvent) {
   else if (e.t === 'item') {
     if (e.item.kind === 'coin') { const now = Date.now(); combo = now - comboAt < 700 ? Math.min(7, combo + 1) : 0; comboAt = now; const f = 990 * 2 ** (combo / 12); tone(c, 'square', f, f, 0.035, 0, 0.07, 0.004); tone(c, 'square', f * 1.5, f * 1.5, 0.035, 0.06, 0.16, 0.004); }
     else if (e.item.kind === 'dumbbell') { tone(c, 'triangle', 620, 600, 0.16, 0, 0.5, 0.003); tone(c, 'sine', 1610, 1590, 0.07, 0, 0.7, 0.003); tone(c, 'sine', 95, 60, 0.3, 0.02, 0.16, 0.004); }
+    else if (e.item.kind === 'spring') [330, 440, 587, 880].forEach((f, i) => tone(c, 'sine', f * 0.7, f * 1.5, 0.16, i * 0.09, 0.14, 0.005));
     else [523, 659, 784, 1047].forEach((f, i) => tone(c, 'triangle', f, f, 0.12, i * 0.07, 0.2, 0.006));
-  } else if (e.t === 'hit') { tone(c, 'sine', 170, 45, 0.5, 0, 0.3, 0.004); whoosh(c, 900, 200, 0.4, 0.28); tone(c, 'sine', 2350, 2200, 0.05, 0.3, 0.12); tone(c, 'sine', 2350, 2150, 0.06, 0.46, 0.4); } // choc puis coup de sifflet
+  } else if (e.t === 'jump') { if (e.spring) { tone(c, 'sine', 180, 900, 0.2, 0, 0.32, 0.006); tone(c, 'triangle', 240, 1200, 0.07, 0.03, 0.3, 0.006); } else tone(c, 'sine', 260, 560, 0.12, 0, 0.16, 0.006); }
+  else if (e.t === 'roll') whoosh(c, 300, 900, 0.09, 0.3);
+  else if (e.t === 'land') { if (e.fall > 1) tone(c, 'sine', 120, 55, 0.2, 0, 0.12, 0.004); }
+  else if (e.t === 'unspring') tone(c, 'triangle', 500, 220, 0.1, 0, 0.3, 0.01);
+  else if (e.t === 'hit') { tone(c, 'sine', 170, 45, 0.5, 0, 0.3, 0.004); whoosh(c, 900, 200, 0.4, 0.28); tone(c, 'sine', 2350, 2200, 0.05, 0.3, 0.12); tone(c, 'sine', 2350, 2150, 0.06, 0.46, 0.4); } // choc puis coup de sifflet
   else if (e.t === 'caught') [660, 520, 660, 520, 660, 520].forEach((f, i) => tone(c, 'triangle', f, f, 0.09, 0.35 + i * 0.3, 0.3, 0.02));
 }
 
@@ -34,21 +40,25 @@ export function PaulRunner({ endsAt, onFinish }: MinigameProps) {
   const [t0] = useState(() => Date.now());
   const startAt = useRef(t0 + COUNTDOWN);
   const overAt = useRef(0);
-  const [hud, setHud] = useState({ m: 0, score: 0, lives: LIVES });
+  const [hud, setHud] = useState({ m: 0, score: 0, lives: LIVES, spring: 0 });
   const [phase, setPhase] = useState<'count' | 'run' | 'over'>('count');
   const [state, setState] = useState<'loading' | 'ok' | 'fail'>('loading');
   const done = useRef(false);
   const send = useRef(() => {});
   send.current = () => { if (done.current) return; done.current = true; onFinish(sim.score); };
 
-  const move = (dir: -1 | 1) => { if (Date.now() >= startAt.current && !done.current) sim.move(dir); };
-  const moveRef = useRef(move); moveRef.current = move;
+  type Go = 'left' | 'right' | 'up' | 'down';
+  const act = (g: Go) => {
+    if (Date.now() < startAt.current || done.current) return;
+    if (g === 'up') sim.jump(); else if (g === 'down') sim.roll(); else sim.move(g === 'left' ? -1 : 1);
+  };
+  const actRef = useRef(act); actRef.current = act;
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      const dir = k === 'arrowleft' || k === 'q' || k === 'a' ? -1 : k === 'arrowright' || k === 'd' ? 1 : 0;
-      if (dir && !e.repeat) { e.preventDefault(); wakeAudio(); moveRef.current(dir); }
+      const g: Go | undefined = ({ arrowleft: 'left', q: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', z: 'up', w: 'up', ' ': 'up', arrowdown: 'down', s: 'down' } as Record<string, Go>)[k];
+      if (g) { e.preventDefault(); if (!e.repeat) { wakeAudio(); actRef.current(g); } }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -75,8 +85,9 @@ export function PaulRunner({ endsAt, onFinish }: MinigameProps) {
         if (e.t === 'caught') { overAt.current = wall; setPhase('over'); }
       }
       sim.events = [];
-      const key = `${sim.meters}/${sim.score}/${sim.lives}`;
-      if (key !== shown) { shown = key; setHud({ m: sim.meters, score: sim.score, lives: sim.lives }); }
+      const spring = Math.max(0, Math.ceil(((sim.springUntil - sim.time) / SPRING_TIME) * 50) / 50);
+      const key = `${sim.meters}/${sim.score}/${sim.lives}/${spring}`;
+      if (key !== shown) { shown = key; setHud({ m: sim.meters, score: sim.score, lives: sim.lives, spring }); }
       scene!.update(dt, intro, overAt.current ? (wall - overAt.current) / 1000 : -1);
     };
     loadPaul().then(({ createPaulScene }) => {
@@ -99,23 +110,23 @@ export function PaulRunner({ endsAt, onFinish }: MinigameProps) {
   const [, force] = useState(0);
   useEffect(() => { if (phase !== 'count') return; const id = setInterval(() => force((x) => x + 1), 150); return () => clearInterval(id); }, [phase]);
 
-  // glisser (plusieurs fois de suite sans lever le doigt) ou toucher le côté gauche / droit
-  const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
-  const down = (e: React.PointerEvent) => { wakeAudio(); drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* rien */ } };
+  // glisser dans les 4 sens (plusieurs fois de suite sans lever le doigt) ou toucher le côté gauche / droit
+  const drag = useRef<{ id: number; x: number; y: number; moved: Go | null } | null>(null);
+  const down = (e: React.PointerEvent) => { wakeAudio(); drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: null }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* rien */ } };
   const drift = (e: React.PointerEvent) => {
     const g = drag.current; if (!g || g.id !== e.pointerId) return;
-    const dx = e.clientX - g.x;
-    if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(e.clientY - g.y) * 0.8) return;
-    // dans le même geste, il faut glisser nettement plus loin pour une deuxième voie
-    if (g.moved && Math.abs(dx) < SWIPE * 3) return;
-    g.moved = true; g.x = e.clientX; g.y = e.clientY;
-    move(dx < 0 ? -1 : 1);
+    const dx = e.clientX - g.x, dy = e.clientY - g.y, side = Math.abs(dx) > Math.abs(dy), len = Math.max(Math.abs(dx), Math.abs(dy));
+    const go: Go = side ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+    // dans le même geste, il faut aller nettement plus loin pour recommencer dans le même sens, un peu plus pour changer de sens
+    if (len < SWIPE * (g.moved === go ? 3 : g.moved ? 1.8 : 1)) return;
+    g.moved = go; g.x = e.clientX; g.y = e.clientY;
+    act(go);
   };
   const up = (e: React.PointerEvent) => {
     const g = drag.current; drag.current = null;
-    if (!g || g.id !== e.pointerId || g.moved || Math.abs(e.clientY - g.y) > SWIPE) return;
+    if (!g || g.id !== e.pointerId || g.moved) return;
     const r = e.currentTarget.getBoundingClientRect();
-    move(e.clientX < r.left + r.width / 2 ? -1 : 1);
+    act(e.clientX < r.left + r.width / 2 ? 'left' : 'right');
   };
 
   const count = Math.max(0, Math.ceil((startAt.current - Date.now()) / 1000));
@@ -134,10 +145,12 @@ export function PaulRunner({ endsAt, onFinish }: MinigameProps) {
           <span className="mg-lives">{'❤️'.repeat(hud.lives)}{'🖤'.repeat(LIVES - hud.lives)}</span>
           <span className="paul-score"><b>{hud.score.toLocaleString('fr-FR')}</b><small>{hud.m} m</small></span>
         </div>
+        {phase === 'run' && hud.spring > 0 && <div className="paul-spring"><span>👟 Ressorts</span><i><b style={{ width: `${hud.spring * 100}%` }} /></i></div>}
+        {phase === 'count' && <div className="paul-keys"><span>⬆ sauter</span><span>⬅ ➡ changer de voie</span><span>⬇ se baisser</span></div>}
         {phase === 'count' && <div className="paul-count">{state === 'loading' ? <div className="paul-load">Paul s’échauffe…</div> : <div className="mg-count anim-pop" key={count}>{count || 'GO'}</div>}</div>}
         {phase === 'over' && <div className="paul-over anim-pop"><b>Rattrapé par la police !</b><span>{hud.score.toLocaleString('fr-FR')} pts · {hud.m} m</span></div>}
       </div>
-      <div className="small muted center">Glisse à gauche ou à droite (ou touche un côté) pour changer de voie. 1 m = 1 pt · 🪙 100 · 🏋️ 300 · 🍗 500</div>
+      <div className="small muted center">Glisse ⬅ ➡ changer de voie · ⬆ sauter · ⬇ se baisser. 1 m = 1 pt · 🪙 100 · 🏋️ 300 · 🍗 500</div>
     </div>
   );
 }

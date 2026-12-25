@@ -73,6 +73,13 @@ export interface Person {
   root: THREE.Group; hips: THREE.Group; torso: THREE.Group; head: THREE.Group;
   arms: { sh: THREE.Group; el: THREE.Group }[]; // gauche, droite
   legs: { hip: THREE.Group; knee: THREE.Group; foot: THREE.Group }[];
+  /** ressorts sous les pieds (Paul seulement), cachés sans les chaussures */
+  springs: THREE.Mesh[];
+}
+/** Ressort vertical : une pile d'anneaux et une semelle. */
+function coil(b: Bake, x: number, y: number, z: number, h: number, r: number) {
+  for (let i = 0; i < 5; i++) b.add(new THREE.TorusGeometry(r, r * 0.2, 7, 18), i % 2 ? '#c9d2de' : '#f4f7fb', [x, y - (h * (i + 0.5)) / 5, z], 1, [Math.PI / 2 + 0.16, 0, 0]);
+  return b.add(cyl(16), '#22c55e', [x, y - h, z], [r * 1.35, 0.03, r * 1.6]);
 }
 const HIP_Y = 0.94;
 
@@ -205,7 +212,7 @@ function person(o: { skin: string; dark: string; strong: number; belly: number; 
     .add(box(), o.dark, [s * 0.055, 0.228, -0.138], [0.05, 0.011, 0.014], [0, s * -0.3, s * -0.1]);
   o.head(hb);
   mesh(hb, head);
-  return { root, hips, torso, head, arms, legs };
+  return { root, hips, torso, head, arms, legs, springs: [] };
 }
 
 /** Paul : peau noire, cheveux crépus, lunettes, très musclé, short et débardeur. */
@@ -238,6 +245,8 @@ export function makePaul(): Person {
       b.add(box(), '#0c0c0f', [0, 0.186, -0.168], [0.03, 0.01, 0.01]);
     },
   });
+  const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.2 });
+  p.springs = p.legs.map((l) => { const m = new THREE.Mesh(coil(new Bake(), 0, -0.06, -0.03, 0.2, 0.062).done(), steel); m.visible = false; l.foot.add(m); return m; });
   const glass = new THREE.MeshStandardMaterial({ color: '#cfe8ff', transparent: true, opacity: 0.22, roughness: 0.05 });
   for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.042, 22), glass); m.position.set(s * 0.054, 0.18, -0.164); m.rotation.y = Math.PI + s * -0.16; p.head.add(m); }
   return p;
@@ -260,11 +269,27 @@ export function makeCop(): Person {
   return p;
 }
 
-export type Pose = 'run' | 'flex' | 'caught' | 'grab';
-/** Place les membres. `ph` = avancée de la foulée (radians), `air` 0..1 = trébuche. */
+export type Pose = 'run' | 'jump' | 'roll' | 'flex' | 'caught' | 'grab';
+/** Place les membres. `ph` = avancée de la foulée (radians) ou de la roulade (0..1), `stumble` 0..1 = trébuche. */
 export function pose(p: Person, kind: Pose, ph: number, amp = 1, stumble = 0) {
   const s = Math.sin(ph), c = Math.cos(ph);
   p.hips.rotation.set(0, 0, 0); p.torso.rotation.set(0, 0, 0); p.head.rotation.set(0, 0, 0);
+  p.hips.position.z = 0;
+  if (kind === 'jump') { // un genou haut, les bras lancés ; `amp` 1 en montant → 0 en retombant
+    p.legs.forEach((l, i) => { l.hip.rotation.set(i ? 1.45 - amp * 0.2 : -0.15 - amp * 0.35, 0, 0); l.knee.rotation.x = i ? -1.5 : -0.75 - amp * 0.4; l.foot.rotation.x = -0.35; });
+    p.arms.forEach((a, i) => { const k = i ? 1 : -1; a.sh.rotation.set(0.5 + amp * 1.7, 0, k * (0.75 - amp * 0.25)); a.el.rotation.x = 0.7; });
+    p.hips.position.y = HIP_Y; p.torso.rotation.set(-0.16, 0, 0); p.head.rotation.set(0.08, 0, 0);
+    return;
+  }
+  if (kind === 'roll') { // roulade avant, groupé, autour du centre du corps
+    const t = -ph * Math.PI * 2, cy = 0.13, cz = -0.2;
+    p.hips.rotation.x = t;
+    p.hips.position.y = 0.46 - (cy * Math.cos(t) - cz * Math.sin(t)); p.hips.position.z = -(cy * Math.sin(t) + cz * Math.cos(t));
+    p.legs.forEach((l) => { l.hip.rotation.set(2.25, 0, 0); l.knee.rotation.x = -2.35; l.foot.rotation.x = -0.3; });
+    p.arms.forEach((a, i) => { a.sh.rotation.set(1.25, 0, (i ? 1 : -1) * 0.12); a.el.rotation.x = 1.5; });
+    p.torso.rotation.set(-1.0, 0, 0); p.head.rotation.set(-0.75, 0, 0);
+    return;
+  }
   if (kind === 'run') {
     p.legs.forEach((l, i) => {
       const k = i ? 1 : -1, sn = s * k, cs = c * k;
@@ -327,6 +352,31 @@ function obstacleGeometry(kind: ObsKind, skin: number): THREE.BufferGeometry {
     b.add(box(), '#1d2836', [-0.44, 1.72, -0.04], [0.72, 0.55, 0.04]).add(box(), '#1d2836', [0.44, 1.72, -0.04], [0.72, 0.55, 0.04]).add(box(), '#9a9da6', [0, 1.25, -0.035], [0.03, 1.7, 0.04]);
     b.add(box(), '#2a2d35', [0, 0.36, -0.02], [1.94, 0.22, 0.14]).add(box(), '#f4f4f4', [0.45, 0.66, -0.03], [0.5, 0.13, 0.05]);
     for (const s of [-1, 1]) b.add(box(), '#ff2b2b', [s * 0.86, 1, -0.03], [0.15, 0.42, 0.06]);
+  } else if (kind === 'beam') {
+    // portique de chantier : on passe dessous en roulant (flèches vers le bas)
+    for (const s of [-1, 1]) b.add(box(), '#3b3f49', [s * 1.14, 1.2, -0.25], [0.1, 2.4, 0.14]).add(box(), '#3b3f49', [s * 1.14, 0.05, -0.25], [0.2, 0.1, 0.7]).add(cyl(12), '#ff4d2e', [s * 1.14, 2.47, -0.25], [0.09, 0.16, 0.09]);
+    b.add(box(), '#1d2430', [0, 1.74, -0.25], [2.2, 1.14, 0.1]).add(box(), '#ffcf1f', [0, 1.74, -0.19], [2.06, 1, 0.04]);
+    for (const x of [-0.62, 0, 0.62]) b.add(cyl(3), '#1d2430', [x, 1.56, -0.165], [0.27, 0.03, 0.2], [Math.PI / 2, 0, 0]).add(box(), '#1d2430', [x, 1.9, -0.165], [0.17, 0.36, 0.03]);
+    for (let i = 0; i < 9; i++) b.add(box(), i % 2 ? '#1d2430' : '#ffcf1f', [-0.98 + i * 0.245, 1.21, -0.17], [0.245, 0.1, 0.05]);
+  } else if (kind === 'ramp') {
+    // rampe jaune qui monte jusqu'au toit du tram
+    const L = 6, H = 3.3, w = 2.2, tilt = Math.atan2(H, L);
+    const side = new THREE.Shape(); side.moveTo(0, 0); side.lineTo(L, 0); side.lineTo(L, H); side.closePath();
+    b.add(new THREE.ExtrudeGeometry(side, { depth: w, bevelEnabled: false }), '#c98a12', [-w / 2, 0, 0], 1, [0, Math.PI / 2, 0]);
+    const on = (t: number, x: number, sx: number, len: number, c: string, up: number) => b.add(box(), c, [x, H * t + up * Math.cos(tilt), -L * t + up * Math.sin(tilt)], [sx, 0.05, len], [tilt, 0, 0]);
+    on(0.5, 0, w, 6.8, '#ffc928', 0);
+    for (const s of [-1, 1]) on(0.5, s * 1.03, 0.14, 6.8, '#e02424', 0.03);
+    for (const t of [0.14, 0.38, 0.62, 0.86]) for (const s of [-1, 1]) b.add(box(), '#ffffff', [s * 0.3, H * t + 0.045, -L * t], [0.85, 0.05, 0.24], [tilt, -s * 0.6, 0]); // chevrons « monte ! »
+  } else if (kind === 'tram') {
+    const c = ['#0f9f8f', '#7c3fd1', '#e23b5a'][skin % 3];
+    b.add(box(), '#23262e', [0, 0.28, -6], [1.9, 0.42, 11]).add(box(), '#fbfbf8', [0, 1.75, -6], [2.24, 2.6, 11.86]).add(box(), c, [0, 0.86, -6], [2.27, 0.75, 11.9]);
+    b.add(box(), '#cfd4dc', [0, 3.17, -6], [2.2, 0.26, 12]).add(box(), '#aeb5c1', [0, 3.31, -6], [1.2, 0.02, 12]);
+    for (const s of [-1, 1]) {
+      b.add(box(), c, [s * 1.07, 3.31, -6], [0.12, 0.04, 12]);
+      for (let i = 0; i < 6; i++) b.add(box(), '#1d2836', [s * 1.11, 2.05, -1.35 - i * 1.86], [0.06, 1.05, 1.55]);
+      b.add(box(), '#ff2b2b', [s * 0.85, 1, -0.03], [0.24, 0.16, 0.06]);
+    }
+    b.add(box(), '#1d2836', [0, 2.1, -0.05], [1.9, 1.1, 0.06]).add(box(), '#ffa726', [0, 2.86, -0.05], [0.9, 0.16, 0.06]);
   } else {
     const c = ['#20a884', '#e4572e', '#3f6fe0'][skin % 3];
     wheels(b, 0.94, [-2.3, -3.4, -10.4], 0.45);
@@ -355,6 +405,16 @@ function itemGroup(kind: ItemKind, mat: THREE.Material): THREE.Group {
     const b = new Bake().add(cyl(14), '#dfe4ec', [0, 0, 0], [0.055, 0.95, 0.055], [0, 0, Math.PI / 2]);
     for (const s of [-1, 1]) b.add(cyl(6), '#2b3340', [s * 0.33, 0, 0], [0.31, 0.17, 0.31], [0, 0, Math.PI / 2]).add(cyl(6), '#3d8bff', [s * 0.33, 0, 0], [0.24, 0.185, 0.24], [0, 0, Math.PI / 2]).add(cyl(6), '#2b3340', [s * 0.48, 0, 0], [0.23, 0.12, 0.23], [0, 0, Math.PI / 2]);
     const m = new THREE.Mesh(b.done(), mat); m.rotation.z = 0.35; g.add(m);
+  } else if (kind === 'spring') {
+    // chaussures à ressort vertes
+    const b = new Bake();
+    for (const s of [-1, 1]) {
+      const x = s * 0.23;
+      coil(b, x, -0.08, 0, 0.34, 0.13);
+      b.add(ball(16), '#22c55e', [x, 0.04, -0.1], [0.15, 0.13, 0.27]).add(ball(14), '#22c55e', [x, 0.15, 0.1], [0.13, 0.19, 0.14]).add(cyl(14), '#ffffff', [x, 0.31, 0.1], [0.115, 0.06, 0.12]).add(box(), '#ffffff', [x, -0.06, -0.05], [0.28, 0.06, 0.5]);
+      for (const z of [-0.18, -0.1, -0.02]) b.add(box(), '#ffffff', [x, 0.165 + (z + 0.1) * 0.25, z], [0.16, 0.025, 0.035]);
+    }
+    g.add(new THREE.Mesh(b.done(), mat));
   } else {
     // bucket de poulet : rayures rouges et blanches, pilons qui dépassent
     const tex = canvasTexture(1024, 256, (c) => {
@@ -423,7 +483,7 @@ export function makeModels() {
   return {
     mat,
     obstacle(kind: ObsKind, skin: number) {
-      const s = kind === 'car' ? skin % 6 : kind === 'van' || kind === 'bus' ? skin % 3 : 0;
+      const s = kind === 'car' ? skin % 6 : kind === 'van' || kind === 'bus' || kind === 'tram' ? skin % 3 : 0;
       const key = kind + s;
       if (!obs.has(key)) obs.set(key, obstacleGeometry(kind, s));
       return new THREE.Mesh(obs.get(key)!, mat);
