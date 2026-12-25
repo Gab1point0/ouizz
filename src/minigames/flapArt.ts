@@ -1,14 +1,13 @@
 // Dessins de « Flap Emile » (canvas, style cartoon : contour sombre, dégradés, reflets) — même esprit que runnerArt.
-// Jungle amazonienne en couches (parallaxe), avion « Emile Airlines », arbres vivants, singes et bananes dessinés à la main.
+// Avion « Emile Airlines », singes et bananes dessinés à la main. La forêt (fond, arbres, lianes) est dans flapForest.ts.
 
 type C = CanvasRenderingContext2D;
 export interface Sprite { cv: HTMLCanvasElement; w: number; h: number }
 
 const OUT = '#1f2d1a';
 const PLANE_OUT = '#1d2a44';
-const rnd = (i: number) => { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 
-function sprite(w: number, h: number, dpr: number, draw: (c: C) => void): Sprite {
+export function sprite(w: number, h: number, dpr: number, draw: (c: C) => void): Sprite {
   const cv = document.createElement('canvas');
   cv.width = Math.ceil(w * dpr); cv.height = Math.ceil(h * dpr);
   const c = cv.getContext('2d')!;
@@ -19,50 +18,8 @@ function sprite(w: number, h: number, dpr: number, draw: (c: C) => void): Sprite
 function blob(c: C, x: number, y: number, r: number, fill: string | CanvasGradient, stroke = OUT, lw = 2.2) {
   c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill(); if (lw) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
 }
-function leaf(c: C, x: number, y: number, len: number, ang: number, col: string) {
-  c.save(); c.translate(x, y); c.rotate(ang);
-  c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(len * 0.5, -len * 0.32, len, 0); c.quadraticCurveTo(len * 0.5, len * 0.32, 0, 0);
-  c.fillStyle = col; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.4; c.stroke();
-  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(len * 0.1, 0); c.lineTo(len * 0.85, 0); c.stroke();
-  c.restore();
-}
 
 // ---------------------------------------------------------------- sprites
-/** Couronne de l'arbre (en bas) : touffes de feuilles en couches, plus claires devant. */
-function canopy(c: C) {
-  const cx = 50;
-  const back = [[-30, 30, 20], [30, 30, 20], [-16, 18, 22], [16, 18, 22], [0, 12, 24]];
-  for (const [dx, dy, r] of back) blob(c, cx + dx, dy + 14, r, '#1e7a3a');
-  const g = c.createRadialGradient(cx - 10, 14, 4, cx, 30, 44); g.addColorStop(0, '#5fd36b'); g.addColorStop(1, '#2a9d4b');
-  for (const [dx, dy, r] of [[-22, 36, 16], [22, 36, 16], [-8, 28, 18], [10, 26, 18], [0, 40, 15]]) blob(c, cx + dx, dy + 6, r, g);
-  // reflets et petites feuilles
-  c.fillStyle = 'rgba(255,255,255,.28)';
-  for (const [dx, dy, r] of [[-12, 24, 6], [8, 20, 5], [20, 34, 4]]) { c.beginPath(); c.arc(cx + dx, dy + 6, r, 0, 7); c.fill(); }
-  for (let i = 0; i < 7; i++) leaf(c, cx - 40 + i * 13, 54 + (i % 2) * 4, 12, 1.2 + rnd(i) * 0.8, '#3fb35a');
-  // fruits
-  for (const [dx, dy, col] of [[-18, 30, '#ff8a3d'], [14, 40, '#ff5a7a'], [24, 22, '#ffd23f']] as const) blob(c, cx + dx, dy + 6, 3.2, col, OUT, 1.2);
-}
-/** Dessous du feuillage qui tombe du haut. */
-function hanging(c: C) {
-  const cx = 48;
-  for (const [dx, dy, r] of [[-30, 14, 18], [30, 14, 18], [-12, 22, 20], [14, 22, 20], [0, 8, 22]]) blob(c, cx + dx, dy, r, '#1e7a3a');
-  for (const [dx, dy, r] of [[-20, 22, 13], [20, 22, 13], [0, 28, 14]]) blob(c, cx + dx, dy, r, '#2a9d4b');
-  c.fillStyle = 'rgba(255,255,255,.22)';
-  for (const [dx, dy] of [[-18, 18], [4, 24], [22, 18]]) { c.beginPath(); c.arc(cx + dx, dy, 4, 0, 7); c.fill(); }
-  // fleurs tropicales
-  for (const [dx, dy, col] of [[-26, 26, '#ff5a7a'], [8, 36, '#ffb703'], [28, 26, '#f15bb5']] as const) {
-    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; blob(c, cx + dx + Math.cos(a) * 3.2, dy + Math.sin(a) * 3.2, 2.6, col, OUT, 0.9); }
-    blob(c, cx + dx, dy, 1.8, '#fff3b0', OUT, 0.8);
-  }
-}
-/** Motif d'écorce pour les troncs. */
-function barkTile(c: C) {
-  c.fillStyle = '#7a4a26'; c.fillRect(0, 0, 24, 40);
-  c.strokeStyle = 'rgba(60,30,12,.55)'; c.lineWidth = 2;
-  for (const x of [5, 12, 19]) { c.beginPath(); c.moveTo(x, 0); c.bezierCurveTo(x - 2, 12, x + 2, 26, x, 40); c.stroke(); }
-  c.strokeStyle = 'rgba(255,220,170,.22)'; c.lineWidth = 1;
-  for (const x of [8, 16]) { c.beginPath(); c.moveTo(x, 4); c.lineTo(x, 16); c.stroke(); }
-}
 function monkey(throwing: boolean) {
   return (c: C) => {
     const brown = '#7a4a26', face = '#f2c9a0';
@@ -97,103 +54,13 @@ function bananaShape(c: C, k = 1) {
   c.restore();
 }
 
-export interface FlapSprites { canopy: Sprite; hanging: Sprite; monkey: Sprite; monkeyThrow: Sprite; banana: Sprite; bark: CanvasPattern | null }
-export function makeFlapSprites(dpr: number, ctx: C): FlapSprites {
-  const bark = sprite(24, 40, 1, barkTile);
+export interface FlapSprites { monkey: Sprite; monkeyThrow: Sprite; banana: Sprite }
+export function makeFlapSprites(dpr: number): FlapSprites {
   return {
-    canopy: sprite(100, 74, dpr, canopy),
-    hanging: sprite(96, 46, dpr, hanging),
     monkey: sprite(40, 44, dpr, monkey(false)),
     monkeyThrow: sprite(40, 44, dpr, monkey(true)),
     banana: sprite(26, 16, dpr, (c) => { c.translate(13, 6); bananaShape(c); }),
-    bark: ctx.createPattern(bark.cv, 'repeat'),
   };
-}
-
-// ---------------------------------------------------------------- décor
-export function drawJungle(c: C, scroll: number, W: number, H: number, ground: number, t: number) {
-  const sky = c.createLinearGradient(0, 0, 0, ground);
-  sky.addColorStop(0, '#5ec2d6'); sky.addColorStop(0.55, '#b9ecd2'); sky.addColorStop(1, '#f3f7c8');
-  c.fillStyle = sky; c.fillRect(0, 0, W, ground);
-  // soleil et rayons
-  const sun = c.createRadialGradient(W - 60, 70, 4, W - 60, 70, 70); sun.addColorStop(0, 'rgba(255,248,200,1)'); sun.addColorStop(0.3, 'rgba(255,236,150,.8)'); sun.addColorStop(1, 'rgba(255,236,150,0)');
-  c.fillStyle = sun; c.fillRect(W - 140, 0, 140, 150);
-  c.save(); c.globalAlpha = 0.12; c.fillStyle = '#fffbe0';
-  for (let i = 0; i < 4; i++) { const a = 0.35 + i * 0.16 + Math.sin(t / 3000 + i) * 0.02; c.beginPath(); c.moveTo(W - 60, 70); c.lineTo(W - 60 - Math.cos(a) * 600, 70 + Math.sin(a) * 600); c.lineTo(W - 60 - Math.cos(a + 0.05) * 600, 70 + Math.sin(a + 0.05) * 600); c.closePath(); c.fill(); }
-  c.restore();
-  // montagnes dans la brume
-  const layer = (speed: number, base: number, amp: number, step: number, col: string, seed: number) => {
-    c.fillStyle = col; c.beginPath(); c.moveTo(0, ground);
-    const off = (scroll * speed) % step;
-    const i0 = Math.floor((scroll * speed) / step);
-    for (let k = -1; k <= W / step + 2; k++) {
-      const x = k * step - off;
-      const h = base - amp * rnd(i0 + k + seed);
-      c.quadraticCurveTo(x - step / 2, h - amp * 0.3, x, h);
-    }
-    c.lineTo(W, ground); c.closePath(); c.fill();
-  };
-  layer(0.05, ground - 150, 70, 90, '#a9d8c4', 1);
-  layer(0.12, ground - 95, 50, 60, '#7cc49b', 7);
-  // canopée lointaine (touffes)
-  const bumps = (speed: number, y: number, r: number, col: string, seed: number) => {
-    c.fillStyle = col;
-    const step = r * 1.3, off = (scroll * speed) % step, i0 = Math.floor((scroll * speed) / step);
-    for (let k = -1; k <= W / step + 2; k++) { const x = k * step - off; c.beginPath(); c.arc(x, y - rnd(i0 + k + seed) * r * 0.6, r, 0, 7); c.fill(); }
-    c.fillRect(0, y, W, ground - y);
-  };
-  bumps(0.25, ground - 60, 22, '#4fae6b', 3);
-  bumps(0.45, ground - 28, 18, '#2f8f4e', 11);
-  // rivière
-  const river = c.createLinearGradient(0, ground, 0, H); river.addColorStop(0, '#3fa7c9'); river.addColorStop(1, '#1f6f9a');
-  c.fillStyle = river; c.fillRect(0, ground, W, H - ground);
-  c.fillStyle = 'rgba(255,255,255,.45)';
-  for (let i = 0; i < 10; i++) { const x = ((i * 47 - scroll * 0.9) % (W + 40) + W + 40) % (W + 40) - 20; const y = ground + 8 + (i % 3) * 9; c.beginPath(); c.ellipse(x, y, 10 + (i % 2) * 6, 1.4, 0, 0, 7); c.fill(); }
-  c.fillStyle = '#2a7d3e'; c.fillRect(0, ground - 3, W, 5); // berge
-}
-
-/** Petites fougères au premier plan, sur la berge. */
-export function drawForeground(c: C, scroll: number, W: number, ground: number) {
-  const step = 70, off = (scroll * 1.2) % step, i0 = Math.floor((scroll * 1.2) / step);
-  for (let k = -1; k <= W / step + 1; k++) {
-    const x = k * step - off + 20 * rnd(i0 + k);
-    for (let j = 0; j < 4; j++) leaf(c, x, ground + 2, 16 + 6 * rnd(j + k), -Math.PI / 2 - 0.9 + j * 0.6, j % 2 ? '#3fb35a' : '#2a9d4b');
-  }
-}
-
-// ---------------------------------------------------------------- arbres
-export interface TreeDraw { x: number; w: number; gapTop: number; gapBottom: number; monkey: boolean; throwing: boolean }
-export function drawTree(c: C, sp: FlapSprites, tr: TreeDraw, ground: number) {
-  const cx = tr.x + tr.w / 2;
-  // --- en haut : feuillage qui tombe + lianes
-  const bottom = tr.gapTop;
-  const colTop = bottom - 30;
-  if (colTop > 0) {
-    const g = c.createLinearGradient(tr.x, 0, tr.x + tr.w, 0); g.addColorStop(0, '#14582a'); g.addColorStop(0.5, '#1e7a3a'); g.addColorStop(1, '#14582a');
-    c.fillStyle = g; c.fillRect(tr.x + 4, -2, tr.w - 8, colTop + 4);
-    c.strokeStyle = OUT; c.lineWidth = 2.2; c.beginPath(); c.moveTo(tr.x + 4, -2); c.lineTo(tr.x + 4, colTop); c.moveTo(tr.x + tr.w - 4, -2); c.lineTo(tr.x + tr.w - 4, colTop); c.stroke();
-    for (let y = 8; y < colTop; y += 22) { leaf(c, tr.x + 6, y, 12, Math.PI - 0.5, '#2a9d4b'); leaf(c, tr.x + tr.w - 6, y + 10, 12, 0.5, '#2a9d4b'); }
-  }
-  c.drawImage(sp.hanging.cv, cx - sp.hanging.w / 2, bottom - sp.hanging.h + 4, sp.hanging.w, sp.hanging.h);
-  c.strokeStyle = '#2f7d32'; c.lineWidth = 2.4;
-  for (const [dx, len] of [[-16, 12], [6, 9], [20, 13]]) {
-    c.beginPath(); c.moveTo(cx + dx, bottom - 4); c.quadraticCurveTo(cx + dx + 4, bottom + len / 2, cx + dx, bottom + len); c.stroke();
-    leaf(c, cx + dx, bottom + len, 7, 1.3, '#3fb35a');
-  }
-  // --- en bas : tronc + couronne + singe
-  const top = tr.gapBottom;
-  const trunkTop = top + 46;
-  if (trunkTop < ground) {
-    c.save();
-    c.beginPath(); c.moveTo(cx - 11, trunkTop); c.lineTo(cx + 11, trunkTop); c.lineTo(cx + 14, ground - 6); c.quadraticCurveTo(cx + 22, ground, cx + 26, ground + 2); c.lineTo(cx - 26, ground + 2); c.quadraticCurveTo(cx - 22, ground, cx - 14, ground - 6); c.closePath();
-    c.fillStyle = sp.bark ?? '#7a4a26'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 2.2; c.stroke();
-    // liane enroulée
-    c.strokeStyle = '#3c9a4a'; c.lineWidth = 3;
-    c.beginPath(); for (let y = trunkTop; y < ground - 4; y += 4) { const xx = cx + Math.sin(y / 12) * 11; if (y === trunkTop) c.moveTo(xx, y); else c.lineTo(xx, y); } c.stroke();
-    c.restore();
-  }
-  c.drawImage(sp.canopy.cv, cx - sp.canopy.w / 2, top - 6, sp.canopy.w, sp.canopy.h);
-  if (tr.monkey) { const m = tr.throwing ? sp.monkeyThrow : sp.monkey; c.drawImage(m.cv, cx - 4, top - m.h + 14, m.w, m.h); }
 }
 
 export function drawBanana(c: C, sp: FlapSprites, x: number, y: number, rot: number) {

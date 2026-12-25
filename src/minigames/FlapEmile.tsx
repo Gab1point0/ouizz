@@ -1,9 +1,11 @@
-// « Flap Emile » : un petit avion « Emile Airlines » dans la jungle amazonienne, façon jeu à battements d'ailes.
+// « Flap Emile » : un petit avion « Emile Airlines » dans la forêt, façon jeu à battements d'ailes.
 // Toucher l'écran = remonter. Il faut passer entre les arbres (en bas) et les lianes (en haut).
+// Le décor évolue : les lianes changent tous les 8 arbres, la forêt passe du matin au soir puis à la nuit, en boucle.
 // Des singes dans les arbres lancent des bananes (inoffensives : elles rebondissent sur l'avion). 3 vies ; score = arbres passés.
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
-import { drawBanana, drawForeground, drawJungle, drawPlane, drawTree, makeFlapSprites, popText } from './flapArt';
+import { drawBanana, drawPlane, makeFlapSprites, popText } from './flapArt';
+import { drawForest, drawFront, drawObstacle, FOREST_CYCLE, forestAt, makeForestSprites, vineAt, warm, type Forest, type Scene } from './flapForest';
 
 const W = 360;
 const H = 480;
@@ -16,11 +18,11 @@ const TREE_W = 62;
 import { COUNTDOWN } from './countdown';
 const SAFETY = 700;
 
-interface Tree { x: number; gapY: number; gap: number; passed: boolean; monkey: boolean; threwAt: number }
+interface Tree { x: number; gapY: number; gap: number; passed: boolean; monkey: boolean; threwAt: number; v: number; vine: number }
 interface Banana { x: number; y: number; vx: number; vy: number; rot: number; bounced: boolean }
 interface Puff { x: number; y: number; t: number }
-interface St { puffs: Puff[]; t: number; y: number; vy: number; trees: Tree[]; bananas: Banana[]; nextIn: number; score: number; lives: number; inv: number; over: boolean; scroll: number; pops: { text: string; x: number; y: number; t: number }[] }
-const fresh = (): St => ({ puffs: [], t: 0, y: H / 2 - 40, vy: 0, trees: [], bananas: [], nextIn: 600, score: 0, lives: 3, inv: 0, over: false, scroll: 0, pops: [] });
+interface St { puffs: Puff[]; t: number; y: number; vy: number; trees: Tree[]; bananas: Banana[]; nextIn: number; spawned: number; score: number; lives: number; inv: number; over: boolean; scroll: number; pops: { text: string; x: number; y: number; t: number }[] }
+const fresh = (): St => ({ puffs: [], t: 0, y: H / 2 - 40, vy: 0, trees: [], bananas: [], nextIn: 600, spawned: 0, score: 0, lives: 3, inv: 0, over: false, scroll: 0, pops: [] });
 
 export function FlapEmile({ endsAt, onFinish }: MinigameProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -56,8 +58,15 @@ export function FlapEmile({ endsAt, onFinish }: MinigameProps) {
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     let raf = 0, last = 0, lastScore = -1;
+    if (import.meta.env.DEV) (window as unknown as { __flap?: St }).__flap = st.current; // tests
 
-    const sp = makeFlapSprites(dpr, ctx);
+    const sp = makeFlapSprites(dpr);
+    // le matin tout de suite ; le soir et la nuit se préparent pendant le compte à rebours
+    const forests: (Forest | undefined)[] = [];
+    const forest = (i: number) => { let f = forests[i]; if (!f) { f = forests[i] = makeForestSprites(FOREST_CYCLE[i], dpr, H, GROUND); warm(ctx, f); } return f; };
+    forest(0);
+    const fade = (a: number, b: number) => { const sc: Scene = { a: forest(a), b: forest(b), k: 0.5 }; drawForest(ctx, sc, 0, W, H, GROUND, 0); drawFront(ctx, sc, 0, W, GROUND); }; // répétition d'un fondu, recouverte aussitôt
+    const prep = [setTimeout(() => fade(0, 1), 900), setTimeout(() => fade(1, 2), 1900), setTimeout(() => fade(2, 0), 2700)];
 
     const hitTree = (s: St, tr: Tree) => {
       const r = 10;
@@ -83,7 +92,7 @@ export function FlapEmile({ endsAt, onFinish }: MinigameProps) {
         if (s.nextIn <= 0) {
           const gap = Math.max(104, GAP0 - s.score * 3);
           const gapY = 120 + Math.random() * (GROUND - 240);
-          s.trees.push({ x: W + 10, gapY, gap, passed: false, monkey: Math.random() < 0.6, threwAt: 0 });
+          s.trees.push({ x: W + 10, gapY, gap, passed: false, monkey: Math.random() < 0.6, threwAt: 0, v: Math.floor(Math.random() * 60), vine: vineAt(s.spawned++) });
           s.nextIn = 210;
         }
         for (const tr of s.trees) {
@@ -126,9 +135,11 @@ export function FlapEmile({ endsAt, onFinish }: MinigameProps) {
       }
       // décor, arbres, bananes, avion
       ctx.globalAlpha = 1;
-      drawJungle(ctx, s.scroll, W, H, GROUND, wall);
-      for (const tr of s.trees) drawTree(ctx, sp, { x: tr.x, w: TREE_W, gapTop: tr.gapY - tr.gap / 2, gapBottom: tr.gapY + tr.gap / 2, monkey: tr.monkey, throwing: !!tr.threwAt && wall - tr.threwAt < 450 }, GROUND);
-      drawForeground(ctx, s.scroll, W, GROUND);
+      const day = forestAt(s.t);
+      const scene: Scene = { a: forest(day.a), b: day.k > 0 ? forest(day.b) : forest(day.a), k: day.k };
+      drawForest(ctx, scene, s.scroll, W, H, GROUND, wall);
+      for (const tr of s.trees) drawObstacle(ctx, scene, sp, { v: tr.v, vine: tr.vine, x: tr.x, w: TREE_W, gapTop: tr.gapY - tr.gap / 2, gapBottom: tr.gapY + tr.gap / 2, monkey: tr.monkey, throwing: !!tr.threwAt && wall - tr.threwAt < 450 }, GROUND, wall);
+      drawFront(ctx, scene, s.scroll, W, GROUND);
       for (const b of s.bananas) drawBanana(ctx, sp, b.x, b.y, b.rot);
       // petits nuages de fumée quand on remonte
       s.puffs = s.puffs.filter((p) => wall - p.t < 500);
@@ -141,7 +152,7 @@ export function FlapEmile({ endsAt, onFinish }: MinigameProps) {
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); prep.forEach(clearTimeout); };
   }, [endsAt, t0]);
 
   const [, force] = useState(0);
