@@ -4,7 +4,8 @@
 // Des singes dans les arbres lancent des bananes (inoffensives : elles rebondissent sur l'avion). 3 vies ; score = arbres passés.
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
-import { drawBanana, drawPlane, makeFlapSprites, popText } from './flapArt';
+import { drawBanana, makeFlapSprites, popText } from './flapArt';
+import { drawPlane } from './flapPlane';
 import { drawForest, drawFront, drawObstacle, FOREST_CYCLE, forestAt, makeForestSprites, vineAt, warm, type Forest, type Scene } from './flapForest';
 
 const W = 360;
