@@ -135,3 +135,25 @@ export function simulate(px: number, py: number, t: number): Attack | Miss | 'sa
   }
   return 'sans';
 }
+
+/**
+ * Cadrage de tout l'échange, choisi une fois au moment du service (largeur montrée, bord droit et sol fixes) : le terrain,
+ * ou plus large si la balle monte très haut ou si le smash sort loin. Un seul mouvement de caméra par lancer (demande de Gabin).
+ */
+export function framing(ball: Ball, t: number): number {
+  const b = { ...ball };
+  let high = 0, left = 0, end = 220;
+  for (let k = 0; k < end; k++) {
+    const ev = step(b, t + k * TICK);
+    high = Math.max(high, GROUND - b.y);
+    if (ev.belly) { const p = plan(b, t + (k + 1) * TICK); if (typeof p === 'string') end = k + 62; else { end = k + 1 + p.after; left = Math.min(0, NET.x - p.land - 24); } }
+    else if (ev.net || ev.floor) break;
+  }
+  return Math.max(W - left, Math.min(VIEW.w, ((high + BALL_R + 24 + H - GROUND) * VIEW.w) / VIEW.h));
+}
+/** Caméra : ressort amorti (part et s'arrête en douceur, sans à-coup ni dépassement). */
+export function glide(cam: { w: number; v: number }, want: number, dt: number, speed: number) {
+  const y = cam.w - want, a = cam.v + speed * y, e = Math.exp(-speed * dt);
+  cam.w = want + (y + a * dt) * e; cam.v = (cam.v - speed * a * dt) * e;
+  if (Math.abs(cam.w - want) < 0.1 && Math.abs(cam.v) < 0.001) { cam.w = want; cam.v = 0; }
+}

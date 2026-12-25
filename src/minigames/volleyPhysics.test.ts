@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HALF, landing, MAX_PULL, NET, POINTS, PULL_WIDTH, REACH, SERVE, simulate, THREE, VIEW, zoneOf } from './volleyPhysics';
+import { BALL_R, framing, glide, GROUND, H, HALF, landing, MAX_PULL, NET, POINTS, PULL_WIDTH, REACH, serve, SERVE, simulate, step, THREE, TICK, VIEW, W, zoneOf } from './volleyPhysics';
 
 describe('Junior : le roi de la récep : règles', () => {
   it('plus la passe est haute et près du filet, plus le smash tombe court', () => {
@@ -26,5 +26,16 @@ describe('Junior : le roi de la récep : règles', () => {
   });
   it('en partant du ballon, le doigt atteint la force maximale avant le bord gauche de l’écran', () => {
     expect((SERVE.x - VIEW.x) / VIEW.w).toBeGreaterThan(MAX_PULL / PULL_WIDTH);
+  });
+  it('un seul cadrage par lancer : la balle y reste jusqu’à Junior, et la caméra glisse sans dépasser', () => {
+    for (let px = 20; px <= 160; px += 14) for (let py = -150; py <= -20; py += 13) {
+      const b = serve(px, py), w = framing(b, 3000), top = H - (w * VIEW.h) / VIEW.w;
+      expect(w).toBeGreaterThanOrEqual(W); expect(w).toBeLessThanOrEqual(VIEW.w);
+      if (w < VIEW.w) for (let k = 0; k < 200; k++) { const ev = step(b, 3000 + k * TICK); expect(b.y - BALL_R).toBeGreaterThan(top); if (ev.belly || ev.net || ev.floor) break; }
+    }
+    expect(GROUND).toBeLessThan(H);
+    const cam = { w: VIEW.w, v: 0 }; let last = cam.w;
+    for (let i = 0; i < 150; i++) { glide(cam, W, 16, 0.0055); expect(cam.w).toBeLessThanOrEqual(last); expect(cam.w).toBeGreaterThanOrEqual(W); last = cam.w; }
+    expect(cam.w).toBe(W);
   });
 });

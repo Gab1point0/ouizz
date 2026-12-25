@@ -3,7 +3,7 @@
 // dans les 3 mètres = 3 points, fond de terrain = 1 point, dehors = 0. Règles dans volleyPhysics.ts, dessins dans volleyArt.ts.
 import { useEffect, useRef, useState } from 'react';
 import type { MinigameProps } from './index';
-import { BALL_R, BELLY, GROUND, H, K, MAX_PULL, NET, POINTS, PULL_WIDTH, SERVE, START, TICK, VIEW, W, plan, predict, radius, serve, step, type Attack, type Ball, type Miss, type Zone } from './volleyPhysics';
+import { BALL_R, BELLY, GROUND, H, K, MAX_PULL, NET, POINTS, PULL_WIDTH, SERVE, START, TICK, VIEW, W, framing, glide, plan, predict, radius, serve, step, type Attack, type Ball, type Miss, type Zone } from './volleyPhysics';
 import { COL, drawImpact, drawNet, drawPlayer, drawTarget, drawTrail, flashZone, KITS, makeGym, mix, POSES, run, type Mood, type Pose } from './volleyArt';
 import { BELLY as BELLY0, GROUND as GROUND0 } from './anikiPhysics';
 import { cacheAniki, drawAniki, drawZzz, volleyball } from './anikiBody';
@@ -19,11 +19,11 @@ interface Pop { text: string; x: number; y: number; t: number; col: string; size
 interface St {
   clock: number; acc: number; mode: 'aim' | 'fly' | 'set' | 'smash' | 'end'; ball: Ball; drag: { x: number; y: number } | null; pull: { x: number; y: number };
   servedAt: number; setAt: number; steps: number; attack: Attack | null; hitAt: number; landAt: number; endAt: number; result: Zone | null;
-  squashAt: number; netAt: number; score: number; shots: number; log: (Zone | 'rate')[]; pops: Pop[]; over: boolean; cam: { z: number; x: number };
+  squashAt: number; netAt: number; score: number; shots: number; log: (Zone | 'rate')[]; pops: Pop[]; over: boolean; cam: { w: number; v: number; play: number };
 }
 const rest = (): Ball => ({ x: SERVE.x, y: SERVE.y, vx: 0, vy: 0, rot: 0 });
 const NEVER = -1e6;
-const fresh = (): St => ({ clock: 0, acc: 0, mode: 'aim', ball: rest(), drag: null, pull: { x: 0, y: 0 }, servedAt: NEVER, setAt: NEVER, steps: 0, attack: null, hitAt: NEVER, landAt: NEVER, endAt: NEVER, result: null, squashAt: NEVER, netAt: NEVER, score: 0, shots: 0, log: [], pops: [], over: false, cam: { z: 1, x: VIEW.x + VIEW.w / 2 } });
+const fresh = (): St => ({ clock: 0, acc: 0, mode: 'aim', ball: rest(), drag: null, pull: { x: 0, y: 0 }, servedAt: NEVER, setAt: NEVER, steps: 0, attack: null, hitAt: NEVER, landAt: NEVER, endAt: NEVER, result: null, squashAt: NEVER, netAt: NEVER, score: 0, shots: 0, log: [], pops: [], over: false, cam: { w: VIEW.w, v: 0, play: W } });
 const ease = (k: number) => { const q = Math.max(0, Math.min(1, k)); return q * q * (3 - 2 * q); };
 
 const sound = (kind: 'service' | 'junior' | 'smash' | 'sol' | 'point' | 'rate') => {
@@ -78,7 +78,7 @@ export function AnikiVolley({ endsAt, onFinish }: MinigameProps) {
     if (!s.drag) return;
     s.drag = null;
     if (Math.hypot(s.pull.x, s.pull.y) < 16) return; // trop court : annulé
-    s.ball = serve(s.pull.x, s.pull.y);
+    s.ball = serve(s.pull.x, s.pull.y); s.cam.play = framing(s.ball, s.clock);
     s.mode = 'fly'; s.servedAt = s.clock; s.attack = null; s.result = null; s.shots++;
     sound('service'); navigator.vibrate?.(15);
   };
@@ -90,7 +90,7 @@ export function AnikiVolley({ endsAt, onFinish }: MinigameProps) {
     const dpr = (Math.min(2, window.devicePixelRatio || 1) * 414) / VIEW.w;
     cv.width = Math.round(VIEW.w * dpr); cv.height = Math.round(VIEW.h * dpr);
     const ui = cv.width / W, WIDE = VIEW.w / W; // WIDE : zoom qui montre tout le terrain, sans la marge de gauche
-    const gym = makeGym(dpr), gymNear = makeGym(dpr * 1.6), aniki = cacheAniki(dpr * K * 1.5, true);
+    const gym = makeGym(dpr), gymNear = makeGym(dpr * WIDE), aniki = cacheAniki(dpr * K * 1.5, true);
     let raf = 0, last = 0;
     const pop = (s: St, text: string, x: number, y: number, col: string, size: number) => s.pops.push({ text, x, y, t: s.clock, col, size });
     const end = (s: St, zone: Zone | null, why?: Miss | 'sans') => {
@@ -165,19 +165,17 @@ export function AnikiVolley({ endsAt, onFinish }: MinigameProps) {
       if (wall >= t0 + COUNTDOWN && !s.over) setPhase((p) => (p === 'count' ? 'run' : p));
       if (!s.over) { s.acc += dt; while (s.acc >= TICK) { s.acc -= TICK; tick(s); } }
       const t = s.clock, b = s.ball;
-      // caméra : très large pour viser (place à gauche pour le doigt), le terrain pour le service et le smash, plus près pour la passe
-      const near = (s.mode === 'fly' && b.x > NET.x - 20) || s.mode === 'set', hb = GROUND - b.y;
-      const aim = s.mode === 'aim' || (s.attack !== null && s.mode !== 'set' && s.attack.land > NET.x - 20); // un smash qui sort très loin se voit aussi
-      const want = aim ? 1 : Math.max(1, Math.min(near ? WIDE * 1.42 : WIDE, VIEW.h / (hb + (H - GROUND) + 46))), q = 1 - Math.exp(-dt / (near ? 190 : aim ? 150 : 110));
-      s.cam.z += (want - s.cam.z) * q; if (Math.abs(want - s.cam.z) < 0.002) s.cam.z = want;
-      s.cam.x += ((near ? NET.x + 118 : aim ? VIEW.x + VIEW.w / 2 : W / 2) - s.cam.x) * q;
-      const z = s.cam.z, half = VIEW.w / 2 / z, cx = Math.max(VIEW.x + half, Math.min(W - half, s.cam.x)), scale = dpr * z;
+      // caméra : un seul aller-retour par lancer. Large pour viser, elle glisse au service vers le cadrage de l'échange, n'en bouge plus, puis revient après le résultat.
+      // Le coin en bas à droite reste fixe : seule la marge de gauche apparaît ou disparaît.
+      const aim = s.mode === 'aim' || (s.mode === 'end' && t - s.endAt > 600);
+      glide(s.cam, aim ? VIEW.w : s.cam.play, dt, aim ? 0.005 : 0.0055);
+      const z = VIEW.w / s.cam.w, scale = dpr * z;
       const jolt = s.landAt > 0 && t - s.landAt < 220 && s.result !== 'dehors' ? (1 - (t - s.landAt) / 220) * 4 * Math.sin(t / 14) : 0;
-      const ox = (half - cx) * scale, oy = cv.height - H * scale + dpr * jolt;
+      const ox = (s.cam.w - W) * scale, oy = cv.height - H * scale + dpr * jolt;
       ctx.setTransform(scale, 0, 0, scale, ox, oy);
       // ---- dessin
       if (z === 1) { ctx.setTransform(1, 0, 0, 1, 0, 0); if (jolt) ctx.drawImage(gym, 0, 0); ctx.drawImage(gym, 0, Math.round(dpr * jolt)); ctx.setTransform(scale, 0, 0, scale, ox, oy); } // pile sur les pixels : bien plus rapide
-      else ctx.drawImage(z > 1.15 ? gymNear : gym, VIEW.x, VIEW.y, VIEW.w, VIEW.h);
+      else ctx.drawImage(gymNear, VIEW.x, VIEW.y, VIEW.w, VIEW.h);
       if (s.mode === 'end' && s.result) flashZone(ctx, s.result, 1 - (t - s.landAt) / 700);
       const who = people(s, wall);
       who.attacker();
