@@ -10,6 +10,7 @@ import { FlapEmile } from './FlapEmile';
 import { CalculMental } from './CalculMental';
 import { BelosSpiders } from './BelosSpiders';
 import { AnikiJunior } from './AnikiJunior';
+import { AnikiVolley } from './AnikiVolley';
 import { RocketBuilder } from './RocketBuilder';
 import { RollGame } from './RollGame';
 import { GranitGame } from './GranitGame';
@@ -81,6 +82,11 @@ export const MINIGAMES: MinigameDef[] = [
     id: 'aniki', name: 'NBA Aniki Junior Challenge', icon: '🏀', unit: '🏀', time: 45, Component: AnikiJunior,
     pitch: 'Au lance-pierre, tire le ballon pour qu’il rebondisse sur Junior (le gros ventre au smiley d’Aniki, allongé par terre) puis rentre dans le panier. 1 point par panier.',
     howTo: 'Tirez en arrière, lâchez : rebond sur Junior puis panier ! Sans Junior, ça compte pas.',
+  },
+  {
+    id: 'volley', name: 'Junior : le roi de la récep', icon: '🏐', unit: 'pts', time: 63, Component: AnikiVolley,
+    pitch: 'Au service, envoie la balle de l’autre côté du filet pour qu’elle rebondisse sur Junior (le gros ventre d’Aniki, qui dort sur le terrain) et fasse une passe à l’attaquant. Passe haute et près du filet = gros smash dans nos 3 mètres (3 points), sinon fond de terrain (1 point) ou dehors (0). 1 minute.',
+    howTo: 'Tirez en arrière, lâchez : la balle doit rebondir sur Junior et arriver haut, près du filet, pour l’attaquant ! 3 mètres = 3 pts, fond de terrain = 1 pt, dehors = 0.',
   },
   {
     id: 'rocket', name: 'Evan Rocket Builder', icon: '🚀', unit: 'étages', time: 0, endless: true, Component: RocketBuilder,

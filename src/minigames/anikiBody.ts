@@ -126,15 +126,29 @@ function hips(c: C) {
   shape(c, `M200 ${Y(27)}L210 ${Y(28)}Q213 ${Y(14)} 209 ${Y(0)}L199 ${Y(0)}Z`, '#7a4522', 1.9); c.beginPath(); c.roundRect(201.4, Y(19), 9.6, 10, 2); c.fillStyle = '#ffd257'; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.7; c.stroke();
 }
 
+/** « Z z z » : il dort profondément. */
+export function drawZzz(c: C, t: number, x: number, h: number) {
+  c.lineJoin = 'round';
+  for (let i = 0; i < 3; i++) { const k = (t / 1700 + i / 3) % 1; c.save(); c.globalAlpha = Math.sin(k * Math.PI); c.translate(x + k * 26 + Math.sin(k * 6 + i) * 4, Y(h + k * 66)); c.rotate(-0.2 + Math.sin(k * 4) * 0.15); c.font = `900 ${10 + k * 14}px "Arial Black", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#3a2f6b'; c.lineWidth = 4; c.strokeText('Z', 0, 0); c.fillStyle = '#fff'; c.fillText('Z', 0, 0); c.restore(); }
+}
+/** Ballon de volley jaune, bleu et blanc, centré sur 0, 0. */
+export function volleyball(c: C, r: number) {
+  c.save(); c.scale(r / 10, r / 10); c.lineCap = 'round';
+  c.beginPath(); c.arc(0, 0, 10, 0, 7); c.fillStyle = '#ffd83d'; c.fill(); c.save(); c.clip();
+  for (let i = 0; i < 3; i++) { c.rotate((Math.PI * 2) / 3); c.fillStyle = i ? '#2f6fd0' : '#fff'; c.fill(new Path2D('M0 0Q5 -6 1 -12L12 -12L12 -1Q6 -3 0 0Z')); c.strokeStyle = OUT; c.lineWidth = 1.1; c.stroke(new Path2D('M0 0Q5 -6 1 -12M0 0Q7 -4 13 -2M2.4 -2.4Q8 -7 6 -13')); }
+  c.beginPath(); c.ellipse(-4, -5, 3.2, 2, -0.7, 0, 7); c.fillStyle = 'rgba(255,255,255,.55)'; c.fill(); c.restore();
+  c.beginPath(); c.arc(0, 0, 10, 0, 7); c.strokeStyle = OUT; c.lineWidth = 1.7; c.stroke(); c.restore();
+}
+
 const UP = -Math.PI / 2; // couché, visage vers le ciel
 // ---------------------------------------------------------------- la pose : tête sur un ballon, chevilles croisées
-/** squash 0..1 = le ventre s'écrase au rebond ; belly = rayon actuel du ventre (respiration). */
-export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r) {
+/** squash 0..1 = le ventre s'écrase au rebond ; belly = rayon actuel du ventre (respiration). volley = ballon de volley en oreiller, et les « Z » se dessinent à part (Aniki y est retourné). */
+export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r, volley = false) {
   const br = Math.max(-1, Math.min(1, (belly - BELLY.r) / 9));
   c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
   c.fillStyle = 'rgba(40,10,20,.3)'; c.beginPath(); c.ellipse(186, GROUND + 3, 142, 6.5, 0, 0, 7); c.fill();
   hair(c, [[76, 34, 9], [64, 34, 11], [55, 22, 12], [44, 9, 11], [24, 5, 8], [4, 4, 2]]); hair(c, [[60, 26, 6], [50, 12, 7], [34, 8, 6], [18, 10, 1.5]]);
-  place(c, 86, 12, 0.5, 1, () => { oval(c, 0, 0, 12.4, 12.4, '#ef7d26', 0, 2.1); oval(c, -3, -5, 5, 3.4, 'rgba(255,220,160,.45)', 0.4); line(c, 'M-12 0L12 0M0 -12L0 12M-8.6 -8.6Q-2 0 -8.6 8.6M8.6 -8.6Q2 0 8.6 8.6', OUT, 1.5); });
+  if (volley) place(c, 86, 12, 0.5, 1, () => volleyball(c, 12.4)); else place(c, 86, 12, 0.5, 1, () => { oval(c, 0, 0, 12.4, 12.4, '#ef7d26', 0, 2.1); oval(c, -3, -5, 5, 3.4, 'rgba(255,220,160,.45)', 0.4); line(c, 'M-12 0L12 0M0 -12L0 12M-8.6 -8.6Q-2 0 -8.6 8.6M8.6 -8.6Q2 0 8.6 8.6', OUT, 1.5); });
   leg(c, [[212, 14, 27], [250, 11, 22], [282, 9, 16]], JEAN2); shoe(c, 299, 9, UP + 0.1, '#b3202c', '#7f121e', 0.95);
   hips(c); leg(c, [[212, 15, 28], [248, 19, 23], [276, 24, 16]], JEAN); shoe(c, 292, 27, UP + 0.34, '#e8323c', '#a81a26', 0.95);
   torso(c, belly, squash, 34 + br); smiley(c, belly, squash);
@@ -142,7 +156,6 @@ export function drawAniki(c: C, squash: number, t: number, belly = BELLY.r) {
   place(c, 92, 36, UP + 0.36, 1.02, () => { head(c, squash); line(c, 'M15.4 13.2Q17.4 14.6 16.6 17.4', 'rgba(185,230,255,.95)', 1.5); }); elastic(c, 67, 35, 0.1, 6);
   tube(c, [[121, 21, 21], [133, 8, 17], [146, 6.5, 12]], SKIN, true); line(c, `M124 ${Y(12)}Q130 ${Y(17)} 132 ${Y(23)}`, 'rgba(150,92,0,.5)', 1.6); // épaule et biceps
   hand(c, 153, 7 + br * 0.4, -0.08, SKIN, 0.92);
-  // « Z z z » : il dort profondément
-  for (let i = 0; i < 3; i++) { const k = (t / 1700 + i / 3) % 1; c.save(); c.globalAlpha = Math.sin(k * Math.PI); c.translate(112 + k * 26 + Math.sin(k * 6 + i) * 4, Y(66 + k * 66)); c.rotate(-0.2 + Math.sin(k * 4) * 0.15); c.font = `900 ${10 + k * 14}px "Arial Black", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#3a2f6b'; c.lineWidth = 4; c.strokeText('Z', 0, 0); c.fillStyle = '#fff'; c.fillText('Z', 0, 0); c.restore(); }
+  if (!volley) drawZzz(c, t, 112, 66);
   c.restore();
 }
