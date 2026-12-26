@@ -136,24 +136,40 @@ export function simulate(px: number, py: number, t: number): Attack | Miss | 'sa
   return 'sans';
 }
 
-/**
- * Cadrage de tout l'échange, choisi une fois au moment du service (largeur montrée, bord droit et sol fixes) : le terrain,
- * ou plus large si la balle monte très haut ou si le smash sort loin. Un seul mouvement de caméra par lancer (demande de Gabin).
- */
-export function framing(ball: Ball, t: number): number {
-  const b = { ...ball };
-  let high = 0, left = 0, end = 220;
-  for (let k = 0; k < end; k++) {
-    const ev = step(b, t + k * TICK);
-    high = Math.max(high, GROUND - b.y);
-    if (ev.belly) { const p = plan(b, t + (k + 1) * TICK); if (typeof p === 'string') end = k + 62; else { end = k + 1 + p.after; left = Math.min(0, NET.x - p.land - 24); } }
-    else if (ev.net || ev.floor) break;
-  }
-  return Math.max(W - left, Math.min(VIEW.w, ((high + BALL_R + 24 + H - GROUND) * VIEW.w) / VIEW.h));
-}
+/** Cadre le plus serré, et bord gauche du cadre selon sa largeur (sol fixe) : une seule valeur à animer, donc un seul mouvement. */
+export const TIGHT = 370;
+export const leftOf = (w: number) => VIEW.x + ((VIEW.w - w) * (92 - VIEW.x)) / (VIEW.w - TIGHT);
+export const topOf = (w: number) => H - (w * VIEW.h) / VIEW.w;
+export const CAM = { go: 0.0045, back: 0.005 };
 /** Caméra : ressort amorti (part et s'arrête en douceur, sans à-coup ni dépassement). */
 export function glide(cam: { w: number; v: number }, want: number, dt: number, speed: number) {
   const y = cam.w - want, a = cam.v + speed * y, e = Math.exp(-speed * dt);
   cam.w = want + (y + a * dt) * e; cam.v = (cam.v - speed * a * dt) * e;
   if (Math.abs(cam.w - want) < 0.1 && Math.abs(cam.v) < 0.001) { cam.w = want; cam.v = 0; }
+}
+/** Largeurs visées : `play` pendant l'échange, puis `hit` (plus serré) à partir de l'instant `at`, quand la passe redescend vers le smasheur. */
+export interface Shot { play: number; hit: number; at: number }
+export const wanted = (s: Shot, t: number) => (t < s.at ? s.play : s.hit);
+/**
+ * Cadrage de tout l'échange, choisi une fois au moment du service : le plus serré qui garde la balle à l'écran jusqu'au bout, caméra en mouvement comprise.
+ * La caméra ne fait qu'avancer, d'un seul élan (demande de Gabin : fluide, mais en gros plan au moment du smash) ; un smash qui sort loin est filmé de plus loin.
+ */
+export function framing(ball: Ball, t: number, from: { w: number; v: number } = { w: VIEW.w, v: 0 }): Shot {
+  const b = { ...ball }, path: Ball[] = [];
+  let land: number | null = null, end = 220, at = Infinity;
+  for (let k = 0; k < end; k++) {
+    const ev = step(b, t + k * TICK);
+    path.push({ ...b });
+    if (land !== null && at === Infinity && b.vy > 0) at = t + k * TICK;
+    if (ev.belly) { const p = plan(b, t + (k + 1) * TICK); if (typeof p === 'string') end = k + 45; else { end = k + 1 + p.after; land = NET.x - p.land; } }
+    else if (ev.net || ev.floor || b.x > W) break;
+  }
+  for (let hit = TIGHT; hit < VIEW.w; hit += 10) {
+    if (land !== null && land - 34 < leftOf(hit)) continue;
+    for (let play = hit; play <= (at < Infinity ? VIEW.w : hit); play += 10) {
+      const cam = { ...from }, s = { play, hit, at };
+      if (path.every((p, k) => { glide(cam, wanted(s, t + k * TICK), TICK, CAM.go); return p.y - BALL_R - 10 > topOf(cam.w) && p.x - BALL_R - 8 > leftOf(cam.w) && p.x < leftOf(cam.w) + cam.w; })) return s;
+    }
+  }
+  return { play: VIEW.w, hit: VIEW.w, at: Infinity };
 }

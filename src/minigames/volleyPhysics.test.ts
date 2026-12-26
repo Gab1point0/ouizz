@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_R, framing, glide, GROUND, H, HALF, landing, MAX_PULL, NET, POINTS, PULL_WIDTH, REACH, serve, SERVE, simulate, step, THREE, TICK, VIEW, W, zoneOf } from './volleyPhysics';
+import { BALL_R, CAM, framing, glide, HALF, leftOf, landing, MAX_PULL, NET, POINTS, PULL_WIDTH, REACH, serve, SERVE, simulate, step, THREE, TICK, TIGHT, topOf, VIEW, wanted, zoneOf } from './volleyPhysics';
 
 describe('Junior : le roi de la récep : règles', () => {
   it('plus la passe est haute et près du filet, plus le smash tombe court', () => {
@@ -27,15 +27,19 @@ describe('Junior : le roi de la récep : règles', () => {
   it('en partant du ballon, le doigt atteint la force maximale avant le bord gauche de l’écran', () => {
     expect((SERVE.x - VIEW.x) / VIEW.w).toBeGreaterThan(MAX_PULL / PULL_WIDTH);
   });
-  it('un seul cadrage par lancer : la balle y reste jusqu’à Junior, et la caméra glisse sans dépasser', () => {
-    for (let px = 20; px <= 160; px += 14) for (let py = -150; py <= -20; py += 13) {
-      const b = serve(px, py), w = framing(b, 3000), top = H - (w * VIEW.h) / VIEW.w;
-      expect(w).toBeGreaterThanOrEqual(W); expect(w).toBeLessThanOrEqual(VIEW.w);
-      if (w < VIEW.w) for (let k = 0; k < 200; k++) { const ev = step(b, 3000 + k * TICK); expect(b.y - BALL_R).toBeGreaterThan(top); if (ev.belly || ev.net || ev.floor) break; }
+  it('un seul cadrage par lancer : la balle y reste, la caméra glisse sans dépasser, et les 3 mètres sont filmés de près', () => {
+    const near: number[] = [];
+    for (let px = 20; px <= 160; px += 7) for (let py = -150; py <= -20; py += 6) {
+      const b = serve(px, py), s = framing(b, 3000), r = simulate(px, py, 3000), cam = { w: VIEW.w, v: 0 };
+      expect(s.hit).toBeGreaterThanOrEqual(TIGHT); expect(s.hit).toBeLessThanOrEqual(s.play); // elle ne fait qu'avancer
+      if (typeof r !== 'string' && r.zone === '3m') near.push(s.hit);
+      if (s.play < VIEW.w) for (let k = 0; k < 200; k++) { const ev = step(b, 3000 + k * TICK); glide(cam, wanted(s, 3000 + k * TICK), TICK, CAM.go); expect(b.y - BALL_R).toBeGreaterThan(topOf(cam.w)); if (ev.belly || ev.net || ev.floor) break; }
     }
-    expect(GROUND).toBeLessThan(H);
+    expect(near.length).toBeGreaterThan(3);
+    expect(Math.max(...near)).toBeLessThan(400);
+    expect(leftOf(VIEW.w)).toBe(VIEW.x);
     const cam = { w: VIEW.w, v: 0 }; let last = cam.w;
-    for (let i = 0; i < 150; i++) { glide(cam, W, 16, 0.0055); expect(cam.w).toBeLessThanOrEqual(last); expect(cam.w).toBeGreaterThanOrEqual(W); last = cam.w; }
-    expect(cam.w).toBe(W);
+    for (let i = 0; i < 150; i++) { glide(cam, TIGHT, 16, CAM.go); expect(cam.w).toBeLessThanOrEqual(last); expect(cam.w).toBeGreaterThanOrEqual(TIGHT); last = cam.w; }
+    expect(cam.w).toBe(TIGHT);
   });
 });
