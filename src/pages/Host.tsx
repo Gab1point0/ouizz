@@ -9,6 +9,7 @@ import { appUrl, Confetti, go, Modal, QR, ReactionsLayer, Timer, type FloatingRe
 import { qlookOf, resolveLook, Styled } from '../style';
 import { MinigameStage, Results, StageAnswers, StageMedia } from '../components/results';
 import { BBStage } from '../components/BlindBuzz';
+import { BB_SITE } from '../blindbuzz';
 import { BlindPlayer, MediaView, type PlayState } from '../components/MediaPlayer';
 import { clearSavedGame, HostGame, loadSavedGame, newPin, type HostSnapshot } from '../game/host';
 import { openTransport } from '../net/transport';
@@ -231,7 +232,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   useEffect(() => { if (game.preview && window.parent !== window) window.parent.postMessage({ ouizzPreviewIdx: s.idx }, location.origin); }, [game, s.idx]);
   const bbPlaying = q?.type === 'blindbuzz' && s.phase === 'question' && !s.bb?.[q.id]?.lignes;
   const next = () => {
-    if (bbPlaying && q.blindbuzz?.resume?.auto && !confirm('Le jeu PartyBuzz n’est pas terminé. L’arrêter maintenant ? Tu pourras désigner le gagnant toi-même.')) return;
+    if (bbPlaying && q.blindbuzz?.resume?.auto && !confirm(`Le jeu ${BB_SITE} n’est pas terminé. L’arrêter maintenant ? Tu pourras désigner le gagnant toi-même.`)) return;
     game.next();
   };
 

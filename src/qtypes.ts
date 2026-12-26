@@ -2,6 +2,7 @@ import { zoneOk, zonesOf } from './zones';
 import type { QType, Question } from './types';
 import { uid } from './util';
 import { parseDate } from './dates';
+import { BB_SITE } from './blindbuzz';
 
 export interface QTypeInfo {
   type: QType;
@@ -124,8 +125,8 @@ export const QTYPES: QTypeInfo[] = [
     make: () => ({ minigame: '67', time: 20, title: '67 Challenge' }),
   },
   {
-    type: 'blindbuzz', label: 'Jeu PartyBuzz', icon: '🎵', group: 'jeux', scored: true, time: 0,
-    help: 'Une partie de PartyBuzz dans le quiz : 10 musiques de blind test, un quiz, un jeu de dessin… Le gagnant marque des points ici.',
+    type: 'blindbuzz', label: `Jeu ${BB_SITE}`, icon: '🎵', group: 'jeux', scored: true, time: 0,
+    help: `Une partie de ${BB_SITE} dans le quiz : 10 musiques de blind test, un quiz, un jeu de dessin… Le gagnant marque des points ici.`,
     make: () => ({ blindbuzz: { score: 'premier' } }),
   },
   {
@@ -163,7 +164,7 @@ export function changeType(q: Question, type: QType): Question {
 /** Problèmes empêchant de jouer une question (affichés dans l'éditeur). */
 export function questionProblems(q: Question): string[] {
   const p: string[] = [];
-  if (q.type === 'blindbuzz' && !q.blindbuzz?.resume) return ['Choisis le jeu PartyBuzz.'];
+  if (q.type === 'blindbuzz' && !q.blindbuzz?.resume) return [`Choisis le jeu ${BB_SITE}.`];
   if (!q.title.trim() && q.type !== 'slide') p.push('La question n’a pas d’intitulé.');
   if (q.type === 'slide' && !q.title.trim() && !q.body?.trim() && !q.media) p.push('La diapositive est vide.');
   switch (q.type) {

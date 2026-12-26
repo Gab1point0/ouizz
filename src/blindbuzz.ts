@@ -1,9 +1,15 @@
-// Jeux de BlindBuzz (notre autre site, dossier « BlindTest ») joués dans une diapo d'Ouizz.
-// Aucun jeu n'est recopié ici : BlindBuzz s'affiche dans un cadre (éditeur, grand écran, téléphones) et on se parle par messages.
+// Jeux de PartyBuzz (notre autre site, dossier « BlindTest ») joués dans une diapo d'Ouizz.
+// Aucun jeu n'est recopié ici : le site s'affiche dans un cadre (éditeur, grand écran, téléphones) et on se parle par messages.
 // Contrat commun : BlindTest/src/integre/protocole.ts — à changer des deux côtés ensemble.
 //   #/integre/choix  : on choisit le jeu et ses réglages -> « choix » (config opaque + résumé à afficher)
 //   #/integre/partie : la partie sur le grand écran -> « fin » (classement) puis « suite » (bouton « Continuer le quiz »)
 //   #/integre/tel    : le téléphone, qui entre tout seul avec le pseudo d'Ouizz
+
+/** Nom et adresse du site, écrits seulement ici (et dans README.md, CLAUDE.md) : Gabin peut encore les changer.
+ *  Ne jamais renommer le type de diapo 'blindbuzz', le champ `q.blindbuzz` ni `app: 'blindbuzz'` des messages : les diaporamas déjà faits en dépendent.
+ *  « BlindBuzz » reste aussi le nom du jeu de musique du site. */
+export const BB_SITE = 'PartyBuzz';
+const BB_ADRESSE = 'https://blindbuzz.github.io/';
 
 /** Qui gagne des points à la fin : le premier, le top 3, ou tout le monde selon son score */
 export type BBScore = 'premier' | 'podium' | 'prorata';
@@ -14,10 +20,10 @@ export const BB_SCORES: { id: BBScore; label: string; help: string }[] = [
 ];
 
 export interface BBResume { jeu: string; emoji: string; titre: string; details: string[]; min: number; /** faux : le jeu ne compte pas les points, l'animateur choisit le gagnant */ auto: boolean }
-export interface BBSlide { score: BBScore; /** gardé tel quel et rendu à BlindBuzz au moment de jouer */ config?: unknown; resume?: BBResume }
+export interface BBSlide { score: BBScore; /** gardé tel quel et rendu au site au moment de jouer */ config?: unknown; resume?: BBResume }
 export interface BBPlayer { pid: string; name: string; emoji: string; on?: boolean }
 export interface BBLine { pid: string; rang: number; score?: number }
-/** Une partie BlindBuzz dans le quiz : sa salle, son identifiant (reprise après rechargement), son classement */
+/** Une partie du site dans le quiz : sa salle, son identifiant (reprise après rechargement), son classement */
 export interface BBGame { pin: string; cle: string; lignes?: BBLine[]; /** classement choisi à la main */ main?: boolean }
 
 export type BBRole = 'choix' | 'partie' | 'tel';
@@ -29,8 +35,8 @@ export type ToBB =
   | { t: 'joueurs'; joueurs: BBPlayer[] }
   | { t: 'son'; coupe: boolean };
 
-/** En développement : le serveur local de BlindBuzz (entrée « buzzik » du launch.json) */
-export const bbUrl = () => (import.meta.env.DEV ? `http://${location.hostname}:5230/` : 'https://blindbuzz.github.io/');
+/** En développement : le serveur local du site (entrée « buzzik » du launch.json) */
+export const bbUrl = () => (import.meta.env.DEV ? `http://${location.hostname}:5230/` : BB_ADRESSE);
 
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const txt = (x: unknown, n: number) => (typeof x === 'string' ? x.slice(0, n) : '');

@@ -1,4 +1,4 @@
-// Une diapo « Jeu PartyBuzz » de bout en bout : choix du jeu dans l'éditeur, quiz avec 4 téléphones, partie jouée, points gagnés dans Ouizz.
+// Une diapo « Jeu PartyBuzz » (type blindbuzz) de bout en bout : choix du jeu dans l'éditeur, quiz avec 4 téléphones, partie jouée, points gagnés dans Ouizz.
 // Usage (depuis PowerShell, serveurs « ouizz » 5200 et « buzzik » 5230 lancés) :
 //   node tests/blindbuzz-e2e.mjs --only=blind|ecrit|equipes|time|quizz|avant|bluff|draw|mime|geo|pop|apero [--online] [--score=podium|prorata]
 //   (les lancer en parallèle ; --online = vrai réseau Supabase). Captures : .tmp/shots/bb-<jeu>-*.png
@@ -52,7 +52,7 @@ try {
     const bb = { ...newQuestion('blindbuzz'), id: 'bb1' }; bb.blindbuzz.score = score;
     await saveQuiz({ id: 'bbtest', title: 'Test BlindBuzz', theme: 'craie', createdAt: now, updatedAt: now, questions: [bb, { id: 'vf', type: 'truefalse', title: 'La Terre est ronde', time: 20, points: 1, correctBool: true }] });
   }, SCORE);
-  await hote.goto(`${BASE}#/edit/bbtest`); await attends(hote, 'Choisis le jeu PartyBuzz'); await clic(hote, 'Choisir le jeu');
+  await hote.goto(`${BASE}#/edit/bbtest`); await attends(hote, 'Choisis le jeu '); await clic(hote, 'Choisir le jeu');
   const choix = await cadre(hote, 'choix');
   await clic(choix, { blind: 'BlindBuzz', time: 'TimeBuzz', quizz: 'QuizzBuzz', avant: 'Avant ou', bluff: 'BluffBuzz', draw: 'DrawBuzz', mime: 'MimeBuzz', geo: 'GéoBuzz', pop: 'PopBuzz', apero: 'ApéroBuzz' }[TAB], '.app-tab');
   await voit(choix, `[data-jeu="${TAB}"]`);
