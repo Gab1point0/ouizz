@@ -231,7 +231,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   useEffect(() => { if (game.preview && window.parent !== window) window.parent.postMessage({ ouizzPreviewIdx: s.idx }, location.origin); }, [game, s.idx]);
   const bbPlaying = q?.type === 'blindbuzz' && s.phase === 'question' && !s.bb?.[q.id]?.lignes;
   const next = () => {
-    if (bbPlaying && q.blindbuzz?.resume?.auto && !confirm('Le jeu BlindBuzz n’est pas terminé. L’arrêter maintenant ? Tu pourras désigner le gagnant toi-même.')) return;
+    if (bbPlaying && q.blindbuzz?.resume?.auto && !confirm('Le jeu PartyBuzz n’est pas terminé. L’arrêter maintenant ? Tu pourras désigner le gagnant toi-même.')) return;
     game.next();
   };
 

@@ -31,8 +31,8 @@ function BBFrame({ role, init, onMessage, frame }: { role: BBRole; init: () => T
   }, [role, cb, ref]);
   return (
     <>
-      {late && <div className="bb-late">BlindBuzz met du temps à s’ouvrir. Vérifie la connexion Internet, ou recharge la page.</div>}
-      <iframe ref={ref} className="bb-frame" title="BlindBuzz" src={`${bbUrl()}#/integre/${role}`} allow="autoplay; fullscreen; screen-wake-lock; clipboard-write" />
+      {late && <div className="bb-late">PartyBuzz met du temps à s’ouvrir. Vérifie la connexion Internet, ou recharge la page.</div>}
+      <iframe ref={ref} className="bb-frame" title="PartyBuzz" src={`${bbUrl()}#/integre/${role}`} allow="autoplay; fullscreen; screen-wake-lock; clipboard-write" />
     </>
   );
 }
@@ -50,7 +50,7 @@ export function BBEditor({ q, setQ }: { q: Question; setQ: (fn: (q: Question) =>
   };
   return (
     <div className="card col">
-      <div className="small muted">Une vraie partie de BlindBuzz se joue dans cette diapo : blind test, quiz, dessin, mime… Les téléphones y entrent tout seuls, et le gagnant marque des points dans le quiz.</div>
+      <div className="small muted">Une vraie partie de PartyBuzz se joue dans cette diapo : blind test, quiz, dessin, mime… Les téléphones y entrent tout seuls, et le gagnant marque des points dans le quiz.</div>
       {r ? (
         <div className="bb-card">
           <span className="bb-card-emoji">{r.emoji}</span>
@@ -72,7 +72,7 @@ export function BBEditor({ q, setQ }: { q: Question; setQ: (fn: (q: Question) =>
       {r && !r.auto && <div className="small muted">🍻 Ce jeu ne compte pas les points : à la fin, c’est toi qui désignes le gagnant sur le grand écran.</div>}
       {open && (
         <div className="bb-modal">
-          <div className="preview-bar"><b>🎮 Choisir un jeu BlindBuzz</b><span className="spacer" /><button className="btn btn-sm" onClick={() => setOpen(false)}>✕ Fermer</button></div>
+          <div className="preview-bar"><b>🎮 Choisir un jeu PartyBuzz</b><span className="spacer" /><button className="btn btn-sm" onClick={() => setOpen(false)}>✕ Fermer</button></div>
           <BBFrame role="choix" init={() => ({ t: 'init', role: 'choix', config: bb.config })} onMessage={(m) => {
             if (m.t !== 'choix') return;
             const resume = readResume(m.resume);
