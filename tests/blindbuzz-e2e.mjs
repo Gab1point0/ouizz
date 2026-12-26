@@ -1,12 +1,14 @@
-// Une diapo « Jeu PartyBuzz » (type blindbuzz) de bout en bout : choix du jeu dans l'éditeur, quiz avec 4 téléphones, partie jouée, points gagnés dans Ouizz.
+// Une diapo « Jeu JigglyBuzz » (type blindbuzz) de bout en bout : choix du jeu dans l'éditeur, quiz avec 4 téléphones, partie jouée, points gagnés dans Ouizz.
 // Usage (depuis PowerShell, serveurs « ouizz » 5200 et « buzzik » 5230 lancés) :
 //   node tests/blindbuzz-e2e.mjs --only=blind|ecrit|equipes|time|quizz|avant|bluff|draw|mime|geo|pop|apero [--online] [--score=podium|prorata]
+//   --only=blind --ancien=tel|modifie : diapo enregistrée le 24/12/2026, avant les changements de nom du site, jouée telle quelle ou modifiée d'abord
 //   (les lancer en parallèle ; --online = vrai réseau Supabase). Captures : .tmp/shots/bb-<jeu>-*.png
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
-const JEU = arg('only', 'blind'), SCORE = arg('score', 'premier'), ONLINE = process.argv.includes('--online');
+const JEU = arg('only', 'blind'), SCORE = arg('score', 'premier'), ONLINE = process.argv.includes('--online'), ANCIEN = arg('ancien', '');
+const VIEILLE = { config: { jeu: 'blind', nom: 'Un peu de tout', nombre: 10, filtres: { categories: [], difficulties: [1, 2], keywords: [] }, reglages: { mode: 'buzzer', target: 'titre', gages: false } }, resume: { jeu: 'BlindBuzz', emoji: '🎵', titre: 'Un peu de tout', details: ['10 musiques'], min: 1, auto: true } };
 const TAB = { ecrit: 'blind', equipes: 'blind' }[JEU] ?? JEU;
 const BASE = 'http://localhost:5200/', NOMS = ['Alice', 'Bruno', 'Chloé', 'David'];
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -45,16 +47,19 @@ try {
   // ---------- éditeur : on choisit le jeu ----------
   etape = 'éditeur';
   await hote.goto(`${BASE}#/host`, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await hote.evaluate(async (score) => {
+  await hote.evaluate(async (score, vieille) => {
     const { saveQuiz } = await import('/src/storage.ts');
     const { newQuestion } = await import('/src/qtypes.ts');
     const now = Date.now();
-    const bb = { ...newQuestion('blindbuzz'), id: 'bb1' }; bb.blindbuzz.score = score;
+    const bb = { ...newQuestion('blindbuzz'), id: 'bb1' }; Object.assign(bb.blindbuzz, { score }, vieille); if (vieille.resume) bb.title = vieille.resume.titre;
     await saveQuiz({ id: 'bbtest', title: 'Test BlindBuzz', theme: 'craie', createdAt: now, updatedAt: now, questions: [bb, { id: 'vf', type: 'truefalse', title: 'La Terre est ronde', time: 20, points: 1, correctBool: true }] });
-  }, SCORE);
-  await hote.goto(`${BASE}#/edit/bbtest`); await attends(hote, 'Choisis le jeu '); await clic(hote, 'Choisir le jeu');
+  }, SCORE, ANCIEN ? VIEILLE : {});
+  await hote.goto(`${BASE}#/edit/bbtest`);
+  if (ANCIEN) await voit(hote, '.bb-card'); else await attends(hote, 'Choisis le jeu ');
+  if (ANCIEN !== 'tel') {
+  await clic(hote, ANCIEN ? 'Changer' : 'Choisir le jeu');
   const choix = await cadre(hote, 'choix');
-  await clic(choix, { blind: 'BlindBuzz', time: 'TimeBuzz', quizz: 'QuizzBuzz', avant: 'Avant ou', bluff: 'BluffBuzz', draw: 'DrawBuzz', mime: 'MimeBuzz', geo: 'GéoBuzz', pop: 'PopBuzz', apero: 'ApéroBuzz' }[TAB], '.app-tab');
+  if (!ANCIEN) await clic(choix, { blind: 'BlindBuzz', time: 'TimeBuzz', quizz: 'QuizzBuzz', avant: 'Avant ou', bluff: 'BluffBuzz', draw: 'DrawBuzz', mime: 'MimeBuzz', geo: 'GéoBuzz', pop: 'PopBuzz', apero: 'ApéroBuzz' }[TAB], '.app-tab');
   await voit(choix, `[data-jeu="${TAB}"]`);
   if (JEU === 'ecrit') await clic(choix, 'Écrit', '.seg-btn');
   if (JEU === 'equipes') await clic(choix, '^2$|2 équipes', '[data-jeu] details .seg-btn, [data-jeu] details .chip-btn');
@@ -62,6 +67,8 @@ try {
   await sleep(300); await shot(hote, '0-choix');
   verif((await choix.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1, 'le choix du jeu déborde en largeur');
   await clic(choix, 'Mettre dans la diapo');
+  await sleep(300);
+  }
   await voit(hote, '.bb-card'); await sleep(900); await shot(hote, '0-editeur');
   const carte = await hote.$eval('.bb-card', (e) => e.innerText.replace(/\s+/g, ' ')); console.log(`  diapo : ${carte}`);
   verif(!/Choisis le jeu/.test(await texte(hote)), 'l\'éditeur signale encore un problème');

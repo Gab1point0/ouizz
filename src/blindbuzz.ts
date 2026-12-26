@@ -1,4 +1,4 @@
-// Jeux de PartyBuzz (notre autre site, dossier « BlindTest ») joués dans une diapo d'Ouizz.
+// Jeux de JigglyBuzz (notre autre site, dossier « BlindTest ») joués dans une diapo d'Ouizz.
 // Aucun jeu n'est recopié ici : le site s'affiche dans un cadre (éditeur, grand écran, téléphones) et on se parle par messages.
 // Contrat commun : BlindTest/src/integre/protocole.ts — à changer des deux côtés ensemble.
 //   #/integre/choix  : on choisit le jeu et ses réglages -> « choix » (config opaque + résumé à afficher)
@@ -8,8 +8,8 @@
 /** Nom et adresse du site, écrits seulement ici (et dans README.md, CLAUDE.md) : Gabin peut encore les changer.
  *  Ne jamais renommer le type de diapo 'blindbuzz', le champ `q.blindbuzz` ni `app: 'blindbuzz'` des messages : les diaporamas déjà faits en dépendent.
  *  « BlindBuzz » reste aussi le nom du jeu de musique du site. */
-export const BB_SITE = 'PartyBuzz';
-const BB_ADRESSE = 'https://blindbuzz.github.io/';
+export const BB_SITE = 'JigglyBuzz';
+const BB_ADRESSE = 'https://jigglybuzz.github.io/';
 
 /** Qui gagne des points à la fin : le premier, le top 3, ou tout le monde selon son score */
 export type BBScore = 'premier' | 'podium' | 'prorata';

@@ -10,7 +10,7 @@ Quiz en direct entre amis : l'animateur projette le quiz sur un écran, chacun j
 ## Types de questions
 **Notées** : QCM (une ou plusieurs bonnes réponses, images possibles), vrai/faux, réponse à taper (fautes tolérées), remettre dans l'ordre, estimation au curseur, point sur une image, associer des paires, classer par catégorie, texte à trous, buzzer oral.
 **Avis** : sondage, nuage de mots, réponse ouverte, échelle, classement, 100 points à répartir, dessin, brainstorming + vote.
-**Jeux** : mini-jeux sur le téléphone, et parties de [PartyBuzz](https://blindbuzz.github.io/) (blind test, quiz, dessin, mime…) jouées dans une diapo : le gagnant marque des points dans le quiz.
+**Jeux** : mini-jeux sur le téléphone, et parties de [JigglyBuzz](https://jigglybuzz.github.io/) (blind test, quiz, dessin, mime…) jouées dans une diapo : le gagnant marque des points dans le quiz.
 **Contenu** : diapositive (texte, image, vidéo YouTube).
 
 ## Options de partie
