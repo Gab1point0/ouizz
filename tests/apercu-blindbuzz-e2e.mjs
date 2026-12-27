@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core';
 
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', BASE = 'http://localhost:5200/';
-const TABS = { blind: 'BlindBuzz', time: 'TimeBuzz', quizz: 'QuizzBuzz', avant: 'Avant ou', bluff: 'BluffBuzz', draw: 'DrawBuzz', mime: 'MimeBuzz', geo: 'GéoBuzz', pop: 'PopBuzz', apero: 'ApéroBuzz' };
+const TABS = { blind: 'BlindBuzz', time: 'TimeBuzz', quizz: 'QuizzBuzz', avant: 'Avant ou', bluff: 'BluffBuzz', draw: 'DrawBuzz', mime: 'MimeBuzz', geo: 'GéoBuzz', pop: 'PopBuzz', bac: 'BacBuzz', apero: 'ApéroBuzz' };
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? Object.keys(TABS);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const b = await puppeteer.launch({ executablePath: EDGE, headless: true, args: ['--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });

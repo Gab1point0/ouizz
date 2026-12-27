@@ -1,6 +1,6 @@
 // Une diapo « Jeu JigglyBuzz » (type blindbuzz) de bout en bout : choix du jeu dans l'éditeur, quiz avec 4 téléphones, partie jouée, points gagnés dans Ouizz.
 // Usage (depuis PowerShell, serveurs « ouizz » 5200 et « buzzik » 5230 lancés) :
-//   node tests/blindbuzz-e2e.mjs --only=blind|ecrit|equipes|time|quizz|avant|bluff|draw|mime|geo|pop|apero [--online] [--score=podium|prorata]
+//   node tests/blindbuzz-e2e.mjs --only=blind|ecrit|equipes|time|quizz|avant|bluff|draw|mime|geo|pop|bac|apero [--online] [--score=podium|prorata]
 //   --only=blind --ancien=tel|modifie : diapo enregistrée le 24/12/2026, avant les changements de nom du site, jouée telle quelle ou modifiée d'abord
 //   (les lancer en parallèle ; --online = vrai réseau Supabase). Captures : .tmp/shots/bb-<jeu>-*.png
 import fs from 'node:fs';
@@ -59,7 +59,7 @@ try {
   if (ANCIEN !== 'tel') {
   await clic(hote, ANCIEN ? 'Changer' : 'Choisir le jeu');
   const choix = await cadre(hote, 'choix');
-  if (!ANCIEN) await clic(choix, { blind: 'BlindBuzz', time: 'TimeBuzz', quizz: 'QuizzBuzz', avant: 'Avant ou', bluff: 'BluffBuzz', draw: 'DrawBuzz', mime: 'MimeBuzz', geo: 'GéoBuzz', pop: 'PopBuzz', apero: 'ApéroBuzz' }[TAB], '.app-tab');
+  if (!ANCIEN) await clic(choix, { blind: 'BlindBuzz', time: 'TimeBuzz', quizz: 'QuizzBuzz', avant: 'Avant ou', bluff: 'BluffBuzz', draw: 'DrawBuzz', mime: 'MimeBuzz', geo: 'GéoBuzz', pop: 'PopBuzz', bac: 'BacBuzz', apero: 'ApéroBuzz' }[TAB], '.app-tab');
   await voit(choix, `[data-jeu="${TAB}"]`);
   if (JEU === 'ecrit') await clic(choix, 'Écrit', '.seg-btn');
   if (JEU === 'equipes') await clic(choix, '^2$|2 équipes', '[data-jeu] details .seg-btn, [data-jeu] details .chip-btn');
@@ -236,6 +236,20 @@ try {
       await tousP((f) => voit(f, '.tel-pop[data-pop="q"] input')); if (m === 1) { await shot(hote, '3-jeu'); await shot(pages.Alice, '3-tel'); }
       for (const f of tous) { await f.type('.tel-saisie input', rep); await clic(f, 'Envoyer'); await sleep(120); }
       await attends(H, 'Alice a trouvé en'); await clic(H, 'Suivante|Voir le podium').catch(() => {}); await sleep(300);
+    }
+  }
+
+  if (JEU === 'bac') {
+    gagnants = ['Alice'];
+    for (let m = 1; m <= 2; m++) {
+      etape = `manche ${m}`; await attends(H, `Manche ${m}\\b`); await voit(H, '.jx-bac-tete .ring'); await tousP((f) => voit(f, '.tel-bac input'));
+      const L = await H.$eval('.jx-bac-lettre', (e) => e.textContent), nb = (await H.$$('.jx-bac-cats li')).length;
+      for (const [i, n] of NOMS.entries()) for (let k = 0; k < (i ? 1 : nb); k++) { await T[n].evaluate((x) => document.querySelectorAll('.tel-bac input')[x].focus(), k); await pages[n].keyboard.type(L + ['amovar', 'icorne', 'udique', 'oriste'][i]); }
+      if (m === 1) { await shot(hote, '3-jeu'); await shot(pages.Alice, '3-tel'); }
+      await clic(T.Alice, "J'ai fini"); await voit(H, '.jx-bac-mots button', 20000);
+      if (m === 1) await shot(hote, '4-correction');
+      for (let k = 1; k <= nb; k++) { await attends(H, `catégorie ${k}`); await clic(H, k < nb ? 'Catégorie suivante' : 'Compter les points'); }
+      await clic(H, 'Lettre suivante|Voir le podium');
     }
   }
 
