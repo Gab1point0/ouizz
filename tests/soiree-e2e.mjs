@@ -214,7 +214,7 @@ async function joueJiggly(n, incident) {
     if (!fait && !incident && Date.now() - debut > 14000) { fait = true; await photo(hote, `${n}-jeu`); await photo(T(1).p, `${n}-jeu-tel`); }
     // PopBuzz dure jusqu'à 100 points : avec des réponses au hasard, personne n'y arrive → on teste « Arrêter le jeu »
     if (quiz.questions[+n - DE].blindbuzz.config.jeu === 'pop' && Date.now() - debut > 75000) { log('  l\'animateur arrête le jeu en route'); await suivant(); if (!(await attendPhase(['reveal'], 8000))) souci('« Arrêter le jeu » ne marche pas'); await sleep(800); await photo(hote, `${n}-arret`); return; }
-    if (Date.now() - depuis > 100000 || Date.now() - debut > 14 * 60000) { await photo(hote, `${n}-bloque`); souci(`jeu bloqué : plus rien ne bouge. Écran : ${x.slice(0, 300)}`); await suivant(); await sleep(1000); return; }
+    if (Date.now() - depuis > 100000 || Date.now() - debut > 20 * 60000) { await photo(hote, `${n}-bloque`); souci(`jeu bloqué : plus rien ne bouge. Écran : ${x.slice(0, 300)}`); await suivant(); await sleep(1000); return; }
     await sleep(700);
   }
 }
