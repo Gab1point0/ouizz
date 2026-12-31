@@ -73,6 +73,8 @@ export interface HostSnapshot {
 const OFFLINE_AFTER = 12000;
 /** un joueur absent depuis ce délai (2 « ping » manqués) peut être repris par quelqu'un qui tape le même pseudo */
 const RECLAIM_AFTER = 6000;
+/** une même image n'est pas renvoyée plus souvent */
+const MEDIA_GAP = 1500;
 const SAVE_KEY = (quizId: string) => `ouizz.host.${quizId}`;
 
 export function newPin(): string {
@@ -109,6 +111,11 @@ export class HostGame {
   readonly preview: boolean = false;
   private mediaCache = new Map<string, Promise<string>>();
   private revealPending = 0;
+  private lastTick = Date.now();
+  /** nouveaux téléphones qui donnent le pseudo d'un joueur vu il y a peu : on attend de savoir si ce joueur est encore là */
+  private claims = new Map<string, { name: string; avatar: string; key: string }>();
+  private mediaSent = new Map<string, number>();
+  private mediaLater = new Map<string, number>();
   /** évènements ponctuels pour l'interface (réactions, sons) */
   onReact: (pid: string, e: string) => void = () => {};
   onEvent: (e: 'join' | 'answer' | 'buzz' | 'tick' | 'reveal' | 'start') => void = () => {};
@@ -120,6 +127,7 @@ export class HostGame {
     this.t = transport;
     if (opts.resume) {
       this.s = opts.resume;
+      this.forgive(Date.now() - this.s.savedAt);
     } else {
       const ids = quiz.questions.map((q) => q.id);
       this.s = {
@@ -131,14 +139,28 @@ export class HostGame {
       };
     }
     transport.onMessage((m) => this.handle(m));
-    transport.onStatus((st) => { this.status = st; if (st === 'online') this.broadcast(true); this.emit(); });
+    let cut = 0;
+    transport.onStatus((st) => {
+      if (st !== 'online') cut ||= Date.now();
+      else if (cut) { this.forgive(Date.now() - cut); cut = 0; }
+      this.status = st;
+      if (st === 'online') this.broadcast(true);
+      this.emit();
+    });
     this.timer = window.setInterval(() => this.tick(), 250);
   }
 
   destroy() {
     clearInterval(this.timer);
+    this.mediaLater.forEach((x) => clearTimeout(x));
     this.t.send({ from: 'host', t: 'end' });
     setTimeout(() => this.t.close(), 300);
+  }
+
+  /** L'écran a été coupé (rechargé, en veille, sans réseau) : ce temps ne compte pas comme une absence des joueurs. */
+  private forgive(ms: number) {
+    const now = Date.now();
+    for (const p of Object.values(this.s.players)) if (p.lastSeen) p.lastSeen = Math.min(now, p.lastSeen + Math.max(0, ms));
   }
 
   subscribe(fn: Listener) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
@@ -202,7 +224,10 @@ export class HostGame {
     if (m.from === 'host') return;
     const msg = m as ToHost;
     const p = this.s.players[msg.pid];
-    if (p) p.lastSeen = Date.now();
+    if (p) {
+      p.lastSeen = Date.now();
+      if (this.claims.size) this.settleClaims(p);
+    }
     switch (msg.t) {
       case 'hello': return this.onHello(msg.pid, msg.name, msg.avatar);
       case 'ping':
@@ -213,7 +238,7 @@ export class HostGame {
       case 'react':
         if (p && !p.kicked) this.onReact(msg.pid, msg.e);
         return;
-      case 'need': return void this.sendMedia(msg.keys);
+      case 'need': return void this.sendMedia(msg.keys.filter((k) => Date.now() - (this.mediaSent.get(k) ?? 0) > MEDIA_GAP));
       case 'leave':
         if (p) { p.lastSeen = 0; this.changed(); }
         return;
@@ -237,9 +262,27 @@ export class HostGame {
       .filter((x) => normalize(x.name) === key && Date.now() - x.lastSeen > RECLAIM_AFTER)
       .sort((a, b) => b.score - a.score)[0];
     if (back) {
+      this.claims.delete(pid);
       this.send({ from: 'host', t: 'rejoin', pid, as: back.pid });
       return;
     }
+    // ce pseudo vient de donner signe de vie : même personne qui change de téléphone, ou deux personnes ?
+    // Son prochain « ping » (4 s au plus) tranchera ; sans nouvelles, on lui rend sa place (voir tick).
+    if (this.activePlayers.some((x) => normalize(x.name) === key)) {
+      this.claims.set(pid, { name, avatar, key });
+      return;
+    }
+    this.register(pid, name, avatar);
+  }
+
+  /** `alive` vient de parler : ceux qui demandaient son pseudo sont d'autres personnes. */
+  private settleClaims(alive: HostPlayer) {
+    const key = normalize(alive.name);
+    for (const [pid, c] of [...this.claims]) if (c.key === key) { this.claims.delete(pid); this.register(pid, c.name, c.avatar); }
+  }
+
+  private register(pid: string, name: string, avatar: string) {
+    if (this.s.players[pid]) return;
     const taken = new Set(this.activePlayers.map((x) => x.name.toLowerCase()));
     if (taken.has(name.toLowerCase())) {
       let k = 2;
@@ -298,6 +341,7 @@ export class HostGame {
     if (expected.every((p) => ans[p.pid])) {
       clearTimeout(this.revealPending);
       this.revealPending = window.setTimeout(() => {
+        this.revealPending = 0;
         if (this.s.phase === 'question' && this.question?.id === q.id) this.endAnswering();
       }, 700);
     }
@@ -306,6 +350,11 @@ export class HostGame {
   // ---------- déroulement ----------
   private tick() {
     const now = Date.now();
+    if (now - this.lastTick > 3000) this.forgive(now - this.lastTick); // ordinateur en veille
+    this.lastTick = now;
+    for (const [pid, c] of [...this.claims]) this.onHello(pid, c.name, c.avatar);
+    // les derniers à ne pas avoir répondu sont peut-être partis : on ne les attend pas
+    if (!this.revealPending && this.s.phase === 'question' && this.s.pausedLeft === undefined && this.question?.type !== 'blindbuzz' && this.status === 'online') this.maybeAutoReveal();
     if (this.s.pausedLeft === undefined && this.s.endsAt && now >= this.s.endsAt) {
       if (this.s.phase === 'ready') this.openQuestion();
       else if (this.s.phase === 'question') this.endAnswering();
@@ -355,6 +404,7 @@ export class HostGame {
 
   goTo(i: number) {
     clearTimeout(this.revealPending);
+    this.revealPending = 0;
     this.s.idx = i;
     this.s.pausedLeft = undefined;
     this.s.sub = undefined;
@@ -393,6 +443,7 @@ export class HostGame {
     const q = this.question;
     if (!q || this.s.phase !== 'question') return;
     clearTimeout(this.revealPending);
+    this.revealPending = 0;
     this.s.pausedLeft = undefined;
     if (q.type === 'brainstorm' && this.s.sub === 'ideas') {
       this.collectIdeas(q);
@@ -797,6 +848,13 @@ export class HostGame {
     for (const key of keys.slice(0, 10)) {
       const src = this.mediaSrc(key);
       if (!src) continue;
+      // à 10 téléphones, chacun réclamait la même image : un seul envoi pour tous, puis un second pour les retardataires
+      const wait = (this.mediaSent.get(key) ?? 0) + MEDIA_GAP - Date.now();
+      if (wait > 0) {
+        if (!this.mediaLater.has(key)) this.mediaLater.set(key, window.setTimeout(() => { this.mediaLater.delete(key); void this.sendMedia([key]); }, wait));
+        continue;
+      }
+      this.mediaSent.set(key, Date.now());
       let p = this.mediaCache.get(key);
       if (!p) {
         p = src.startsWith('data:') ? shrinkDataUrl(src, 200_000) : Promise.resolve(src);

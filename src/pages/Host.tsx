@@ -4,7 +4,7 @@ import { QTitle } from '../minigames/Title';
 import { questionTime } from '../minigames';
 import { speak, stopSpeaking } from '../speech';
 import { Rich } from '../components/Rich';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { appUrl, Confetti, go, Modal, QR, ReactionsLayer, Timer, type FloatingReaction } from '../components/common';
 import { qlookOf, resolveLook, Styled } from '../style';
 import { MinigameStage, Results, StageAnswers, StageMedia } from '../components/results';
@@ -130,6 +130,45 @@ function useGame(game: HostGame) {
   useEffect(() => game.subscribe(() => setTick((x) => x + 1)), [game]);
 }
 
+/**
+ * Tout doit tenir sur le grand écran sans défiler, quelle que soit la télé : on réduit d'abord l'image, puis le contenu,
+ * ou on met l'image à côté des réponses si le texte reste ainsi plus grand. Le titre et les boutons gardent leur taille.
+ */
+function useFitStage(screen: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      const body = el.querySelector<HTMLElement>(':scope > .stage-body');
+      if (!body) return;
+      const over = () => el.offsetHeight > innerHeight + 1;
+      /** règle l'écran et renvoie la taille du contenu (1 = taille normale) */
+      const settle = (side: boolean) => {
+        body.style.zoom = '';
+        body.classList.toggle('fit-side', side);
+        for (const k of [1, 0.85, 0.7, 0.55, 0.45]) { el.style.setProperty('--media-k', String(k)); if (!over()) return 1; }
+        let z = 1;
+        while (over() && z > 0.3) { z -= 0.05; body.style.zoom = z.toFixed(2); }
+        return z;
+      };
+      if (innerWidth < 900) { body.style.zoom = ''; body.classList.remove('fit-side'); el.style.removeProperty('--media-k'); return; } // animé depuis un téléphone : on fait défiler
+      const z = settle(false);
+      if (z < 1 && body.children.length > 1 && body.querySelector(':scope > .stage-media') && settle(true) <= z) settle(false);
+    };
+    let raf = 0;
+    const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
+    fit();
+    const mo = new MutationObserver(later);
+    mo.observe(el, { childList: true, subtree: true });
+    el.addEventListener('load', later, true); // images et GIF
+    window.addEventListener('resize', later);
+    void document.fonts?.ready.then(later);
+    return () => { cancelAnimationFrame(raf); mo.disconnect(); el.removeEventListener('load', later, true); window.removeEventListener('resize', later); };
+  }, [screen]);
+  return ref;
+}
+
 function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   useGame(game);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
@@ -138,6 +177,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   const [qrOpen, setQrOpen] = useState(false);
   const reportSaved = useRef(false);
   const s = game.s;
+  const stageRef = useFitStage(`${s.phase}:${s.idx}:${s.sub ?? ''}`);
   const q = game.question;
   const pq = q ? game.pubQuestion(q) : undefined;
   const joinUrl = `${appUrl()}#/j/${s.pin}${s.local ? '?l=1' : ''}`;
@@ -230,16 +270,21 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
   // jeu BlindBuzz en cours : ni le clavier ni un clic trop rapide ne doivent couper la partie
   // aperçu : l'éditeur ajoute des joueurs de test si cette question en demande plusieurs
   useEffect(() => { if (game.preview && window.parent !== window) window.parent.postMessage({ ouizzPreviewIdx: s.idx }, location.origin); }, [game, s.idx]);
+  // un double appui ne doit pas sauter un écran
+  const lastNext = useRef(0);
+  const advance = () => { if (Date.now() - lastNext.current < 450) return; lastNext.current = Date.now(); game.next(); };
+  const advanceRef = useRef(advance);
+  advanceRef.current = advance;
   const bbPlaying = q?.type === 'blindbuzz' && s.phase === 'question' && !s.bb?.[q.id]?.lignes;
   const next = () => {
     if (bbPlaying && q.blindbuzz?.resume?.auto && !confirm(`Le jeu ${BB_SITE} n’est pas terminé. L’arrêter maintenant ? Tu pourras désigner le gagnant toi-même.`)) return;
-    game.next();
+    advance();
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
-      if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); if (!bbPlaying) game.next(); }
+      if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); if (!bbPlaying && !e.repeat) advanceRef.current(); }
       if (e.key === 'f') toggleFullscreen();
     };
     window.addEventListener('keydown', onKey);
@@ -306,7 +351,7 @@ function GameScreen({ game, onQuit }: { game: HostGame; onQuit: () => void }) {
           </div>
         </Modal>
       )}
-      <div key={`${s.phase}:${s.idx}:${s.sub ?? ''}`} className={`stage tr-${look.transition}`}>
+      <div ref={stageRef} key={`${s.phase}:${s.idx}:${s.sub ?? ''}`} className={`stage tr-${look.transition}`}>
         {s.phase === 'lobby' && (
           <>
             <div className="stage-top">

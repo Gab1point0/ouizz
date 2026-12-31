@@ -54,7 +54,7 @@ try {
 
   // 2) en pleine partie : même pseudo qu'un joueur encore connecté = nouveau joueur « Bruno 2 »
   const b2 = await join('Bruno');
-  await sleep(1500);
+  await wf(host, () => document.querySelectorAll('.player-chip').length >= 3).catch(() => {}); // on attend que l'autre Bruno donne signe de vie (4 s)
   const c2 = await chips();
   check(c2.some((t) => /bruno 2/i.test(t)), `pseudo d'un joueur encore connecté → nouveau joueur (${c2.join(', ')})`);
   await b2.close();

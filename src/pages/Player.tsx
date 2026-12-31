@@ -99,6 +99,8 @@ function PlayerGame({ pin, me, local, onLeave, onAdopt, back }: { pin: string; m
   const [endsAt, setEndsAt] = useState(0);
   const tRef = useRef<Transport | null>(null);
   const mediaRef = useRef(media);
+  /** réponses données, renvoyées tant que l'animateur ne les a pas (coupure de réseau) */
+  const given = useRef<Record<string, { a: AnswerPayload; at: number }>>({});
   mediaRef.current = media;
   const lastPhase = useRef('');
   // mini-jeu lourd (3D) : téléchargé dès que la question est annoncée
@@ -125,6 +127,8 @@ function PlayerGame({ pin, me, local, onLeave, onAdopt, back }: { pin: string; m
         const fromStyle = [s.style?.bgImage, s.style?.logo, s.q?.look?.bgImage].filter((x) => x?.startsWith('media:')).map((x) => x!.slice(6));
         const keys = [s.q?.mediaKey, ...(s.q?.answers ?? []).map((a) => a.imageKey), ...fromStyle].filter(Boolean) as string[];
         const missing = keys.filter((k) => !mediaRef.current[k]);
+        const g = s.phase === 'question' && s.q && !s.paused && !s.res[me.pid]?.a && s.players.some((p) => p.pid === me.pid) ? given.current[`${s.q.id}:${s.sub ?? ''}`] : undefined;
+        if (g && s.q && Date.now() - g.at > 1500) { g.at = Date.now(); t.send({ t: 'answer', pid: me.pid, qid: s.q.id, a: g.a }); }
         if (missing.length) t.send({ t: 'need', pid: me.pid, keys: missing });
       } else if (m.t === 'media') {
         setMedia((x) => ({ ...x, [m.key]: m.src }));
@@ -173,6 +177,8 @@ function PlayerGame({ pin, me, local, onLeave, onAdopt, back }: { pin: string; m
   const submit = (a: AnswerPayload) => {
     if (!st?.q) return;
     const key = `${st.q.id}:${st.sub ?? ''}`;
+    if (given.current[key]) return;
+    given.current[key] = { a, at: Date.now() };
     setSent((s) => ({ ...s, [key]: true }));
     tRef.current?.send({ t: 'answer', pid: me.pid, qid: st.q.id, a });
   };
