@@ -1,3 +1,5 @@
+import type { Quiz } from './types';
+
 export const uid = (n = 8) => {
   const a = 'abcdefghijkmnpqrstuvwxyz23456789';
   let s = '';
@@ -117,3 +119,17 @@ export function parseBlanks(text: string): { parts: string[]; blanks: string[][]
 
 /** Joueurs de test de l'aperçu (éditeur) */
 export const TEST_NAMES = ['Aperçu', 'Léa', 'Tom', 'Zoé', 'Max', 'Inès'];
+
+/** Même valeur une fois en JSON (l'ordre des champs et les champs « undefined » ne comptent pas) */
+export function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => sameJson(x ?? null, b[i] ?? null));
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => sameJson(x[k], y[k]));
+}
+/** Même quiz, sans tenir compte de la date (ni, au choix, des réglages de partie) */
+export const sameQuiz = (a: Quiz, b: Quiz, ignoreSettings = false) =>
+  sameJson({ ...a, updatedAt: 0, ...(ignoreSettings && { settings: 0 }) }, { ...b, updatedAt: 0, ...(ignoreSettings && { settings: 0 }) });

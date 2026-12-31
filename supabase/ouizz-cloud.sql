@@ -1,3 +1,5 @@
+-- ⚠ Première installation seulement : ouizz-versions.sql puis ouizz-anciennes-pages.sql remplacent ensuite ouizz_get / ouizz_put / ouizz_delete.
+-- Repasser ce fichier seul rouvrirait l'ancienne synchro (celle qui écrasait) : repasser alors les trois, dans l'ordre.
 -- Sauvegarde en ligne des quiz Ouizz (projet Supabase de Road2Fit, tables préfixées ouizz_).
 -- Accès uniquement par fonctions + « code de sauvegarde » secret (on ne stocke que son empreinte SHA-256).
 -- La table elle-même est fermée (RLS sans politique, aucun droit pour anon).

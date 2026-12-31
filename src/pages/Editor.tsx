@@ -13,6 +13,8 @@ import { answerColor, go, MediaView, Modal } from '../components/common';
 import { fileToDataUrl, imageLink, shrinkDataUrl, urlToDataUrl } from '../image';
 import { changeType, newQuestion, QT, QTYPES, questionProblems } from '../qtypes';
 import { getQuiz, saveQuiz } from '../storage';
+import { onQuizChange } from '../cloud';
+import { CheckingPage, openQuiz, useLatestQuiz } from '../components/Versions';
 import { themeStyle } from '../themes';
 import { AppearanceEditor, ColorField } from '../components/Appearance';
 import { DECOS, LookProvider, qlookOf, resolveLook, tile, TileLabel, TRANSITIONS } from '../style';
@@ -23,6 +25,7 @@ import { DATE_MARGINS, DATE_ZERO_AT } from '../dates';
 import { parseBlanks, pickFile, uid, youtubeId } from '../util';
 
 export function EditorPage({ quizId }: { quizId: string }) {
+  const { quiz: opened, skip } = useLatestQuiz(quizId);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [sel, setSel] = useState(0);
   const [saved, setSaved] = useState(true);
@@ -33,17 +36,67 @@ export function EditorPage({ quizId }: { quizId: string }) {
   const [dropAt, setDropAt] = useState<number | null>(null);
   const timer = useRef(0);
 
-  useEffect(() => { getQuiz(quizId).then((q) => setQuiz(q ?? null)); }, [quizId]);
+  // `current` = ce qui est à l'écran, `version` = version enregistrée dont on est parti, `dirty` = pas encore enregistré
+  const current = useRef<Quiz | null>(null);
+  const version = useRef(0);
+  const dirty = useRef(false);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const [notice, setNotice] = useState(() => openQuiz.takeNotice(quizId));
+  const show = (q: Quiz) => { current.current = q; version.current = q.updatedAt; dirty.current = false; setQuiz(q); setSaved(true); };
+  useEffect(() => { if (opened) show(opened); }, [opened]);
+
+  /** Enregistre s'il y a quelque chose à enregistrer. Renvoie l'id du quiz (il change si le travail a dû partir dans une copie). */
+  const save = (): Promise<string> => {
+    clearTimeout(timer.current);
+    const run = async () => {
+      if (!dirty.current || !current.current) return quizId;
+      const q = current.current;
+      dirty.current = false;
+      try {
+        const r = await saveQuiz(q, version.current);
+        if (r.id !== quizId) { openQuiz.moved(r.id); return r.id; }
+        version.current = r.updatedAt;
+        if (!dirty.current) setSaved(true);
+        return quizId;
+      } catch (e) { dirty.current = true; throw e; }
+    };
+    const p = saving.current.then(run, run);
+    saving.current = p.catch(() => {});
+    return p;
+  };
+  // le quiz a changé ailleurs (autre appareil, autre onglet) pendant qu'il est ouvert ici
+  const onChange = useRef<(copyId?: string) => void>(() => {});
+  onChange.current = (copyId) => {
+    if (copyId) {
+      // la version d'ici a été mise de côté : on continue dessus, avec les dernières frappes
+      void (async () => {
+        clearTimeout(timer.current);
+        await saving.current;
+        const copy = await getQuiz(copyId);
+        if (dirty.current && current.current && copy) { dirty.current = false; await saveQuiz({ ...current.current, id: copyId, title: copy.title, createdAt: copy.createdAt }, copy.updatedAt); }
+        openQuiz.moved(copyId);
+      })();
+    } else if (!dirty.current) {
+      void saving.current.then(() => getQuiz(quizId)).then((q) => {
+        if (dirty.current || q?.updatedAt === version.current) return;
+        if (!q) { alert('Ce quiz vient d’être supprimé sur un autre appareil. Tu peux le retrouver dans « Mes quiz » → « ☁ » → « Anciennes versions ».'); go('/host'); return; }
+        setSel((i) => Math.min(i, Math.max(0, q.questions.length - 1)));
+        show(q);
+        setNotice('Mis à jour : ce quiz a été modifié sur un autre appareil ou dans un autre onglet.');
+      });
+    }
+  };
+  useEffect(() => onQuizChange((x) => { if (x.id === quizId) onChange.current(x.copyId); }), [quizId]);
 
   const update = (fn: (q: Quiz) => Quiz) => {
-    setQuiz((q) => {
-      if (!q) return q;
-      const n = fn(q);
-      setSaved(false);
-      clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => { void saveQuiz(n).then(() => setSaved(true)); }, 500);
-      return n;
-    });
+    if (!current.current) return;
+    const n = fn(current.current);
+    current.current = n;
+    dirty.current = true;
+    setQuiz(n);
+    setSaved(false);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { void save(); }, 500);
   };
   useEffect(() => {
     const before = (e: BeforeUnloadEvent) => { if (!saved) e.preventDefault(); };
@@ -53,7 +106,7 @@ export function EditorPage({ quizId }: { quizId: string }) {
 
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  if (!quiz) return <div className="app" style={themeStyle()}><div className="page"><div className="spinner" /></div></div>;
+  if (!quiz) return <CheckingPage missing={opened === null} skip={skip} />;
 
   const q = quiz.questions[sel];
   const setQ = (fn: (q: Question) => Question) => update((z) => ({ ...z, questions: z.questions.map((x, i) => (i === sel ? fn(x) : x)) }));
@@ -99,14 +152,15 @@ export function EditorPage({ quizId }: { quizId: string }) {
     <LookProvider look={look}>
     <div className={`app editor-root ${look.cls}`} style={{ ...look.vars, ['--q-font' as string]: (look.vars as Record<string, string>)['--font'], ['--q-title-font' as string]: (look.vars as Record<string, string>)['--title-font'] === 'var(--font)' ? (look.vars as Record<string, string>)['--font'] : (look.vars as Record<string, string>)['--title-font'], ['--font' as string]: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", ['--title-font' as string]: 'inherit' }}>
       <div className="toolbar">
-        <button className="btn btn-ghost" onClick={async () => { clearTimeout(timer.current); await saveQuiz(quiz); go('/host'); }}>← Mes quiz</button>
+        <button className="btn btn-ghost" onClick={async () => { if (await save() === quizId) go('/host'); }}>← Mes quiz</button>
         <input className="input" style={{ maxWidth: 420, fontWeight: 700 }} placeholder="Titre du quiz" value={quiz.title} onChange={(e) => update((z) => ({ ...z, title: e.target.value }))} />
         <button className="btn" onClick={() => setLookOpen(true)}>🎨 Apparence</button>
         <span className="spacer" />
         <span className="small muted">{saved ? '✓ Enregistré' : 'Enregistrement…'}</span>
-        <button className="btn" disabled={!quiz.questions.length} title="Voir le grand écran et le téléphone d’un joueur sur cette question" onClick={async () => { clearTimeout(timer.current); await saveQuiz(quiz); setSaved(true); setPreviewOpen(true); }}>👁 Aperçu</button>
-        <button className="btn btn-primary" disabled={!quiz.questions.length} onClick={async () => { clearTimeout(timer.current); await saveQuiz(quiz); go(`/run/${quiz.id}`); }}>▶ Jouer</button>
+        <button className="btn" disabled={!quiz.questions.length} title="Voir le grand écran et le téléphone d’un joueur sur cette question" onClick={async () => { if (await save() === quizId) setPreviewOpen(true); }}>👁 Aperçu</button>
+        <button className="btn btn-primary" disabled={!quiz.questions.length} onClick={async () => { const id = await save(); if (id === quizId) go(`/run/${id}`); }}>▶ Jouer</button>
       </div>
+      {notice && <div className="sync-notice" role="status"><span>{notice}</span><button className="btn btn-sm" onClick={() => setNotice('')}>OK</button></div>}
       {previewOpen && <PreviewModal quizId={quiz.id} questions={quiz.questions} start={sel} onClose={() => setPreviewOpen(false)} />}
       <div className="editor">
         <div className="ed-list">

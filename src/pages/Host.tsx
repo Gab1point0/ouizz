@@ -15,16 +15,17 @@ import { clearSavedGame, HostGame, loadSavedGame, newPin, type HostSnapshot } fr
 import { openTransport } from '../net/transport';
 import { isScored, QT, questionProblems } from '../qtypes';
 import { play, playPodiumJingle, setMusicEnabled, setSoundEnabled, setSoundPack, startMusic, startQuestionMusic, stopMusic } from '../sfx';
-import { getQuiz, saveQuiz, saveReport } from '../storage';
+import { saveReport, saveSettings } from '../storage';
+import { CheckingPage, useLatestQuiz } from '../components/Versions';
 import { themeStyle } from '../themes';
 import { DEFAULT_SETTINGS, type GameSettings, type Quiz } from '../types';
 import { download, uid, youtubeId } from '../util';
 import type { Question } from '../types';
 
 export function HostPage({ quizId, preview }: { quizId: string; preview?: { pin: string; q: number } }) {
-  const [quiz, setQuiz] = useState<Quiz | null | undefined>(undefined);
+  // l'aperçu montre ce qui est dans l'éditeur ; une vraie partie vérifie d'abord qu'on a la dernière version
   const [game, setGame] = useState<HostGame | null>(null);
-  useEffect(() => { getQuiz(quizId).then((q) => setQuiz(q ?? null)); }, [quizId]);
+  const { quiz, skip } = useLatestQuiz(quizId, !preview, !preview && !game);
   useEffect(() => () => { game?.destroy(); stopMusic(); }, [game]);
   // aperçu (éditeur) : mode test, son coupé, ordre d'origine, ouverture directe sur la question demandée
   useEffect(() => {
@@ -40,14 +41,14 @@ export function HostPage({ quizId, preview }: { quizId: string; preview?: { pin:
     setGame(g);
   }, [preview, quiz, game]);
 
-  if (quiz === undefined) return <div className="app"><div className="page">Chargement…</div></div>;
+  if (quiz === undefined) return <CheckingPage skip={skip} />;
   if (quiz === null) return <div className="app" style={themeStyle()}><div className="page">Quiz introuvable. <a href="#/host">Retour</a></div></div>;
   if (!game && preview) return <div className="app" style={themeStyle(quiz.theme)}><div className="page">Préparation de l’aperçu…</div></div>;
   if (!game) {
     return <Setup quiz={quiz} onStart={(settings, local, resume) => {
       const pin = resume?.pin ?? newPin();
       const t = openTransport(pin, resume?.local ?? local);
-      void saveQuiz({ ...quiz, settings });
+      void saveSettings(quiz.id, settings);
       setSoundEnabled(settings.sounds);
       setMusicEnabled(settings.music);
       setSoundPack(quiz.style?.soundPack);
@@ -77,7 +78,7 @@ function Setup({ quiz, onStart }: { quiz: Quiz; onStart: (s: GameSettings, local
         </div>
         <div className="card col anim-pop">
           <h1>{quiz.title || 'Quiz sans titre'}</h1>
-          <div className="muted">{quiz.questions.length} question{quiz.questions.length > 1 ? 's' : ''}</div>
+          <div className="muted">{quiz.questions.length} question{quiz.questions.length > 1 ? 's' : ''} · modifié le {new Date(quiz.updatedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</div>
           {saved && (
             <div className="card" style={{ background: 'var(--bg2)' }}>
               <b>Une partie est en cours</b> (code {saved.pin}, {Object.keys(saved.players).length} joueurs, question {saved.idx + 1}).

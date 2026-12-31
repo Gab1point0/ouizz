@@ -1,7 +1,8 @@
 // Accueil de l'animateur : mes quiz, import/export, historique des parties.
 import { plain } from '../components/Rich';
 import { useEffect, useState } from 'react';
-import { cloudState, disableCloud, enableCloud, getCloudKey, newCloudKey, onCloudChange, pull } from '../cloud';
+import { cloudState, disableCloud, enableCloud, flush, getCloudKey, newCloudKey, onCloudChange, onQuizChange, pull } from '../cloud';
+import { VersionsModal } from '../components/Versions';
 import { go, Modal } from '../components/common';
 import { parseQuizText, TEXT_FORMAT_HELP } from '../importText';
 import { QT } from '../qtypes';
@@ -22,18 +23,28 @@ export function LibraryPage() {
   const [reports, setReports] = useState<Report[] | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [cloudOpen, setCloudOpen] = useState(false);
+  const [versionsOf, setVersionsOf] = useState<Quiz | 'tous' | null>(null);
   const cloud = useCloud();
   const reload = () => listQuizzes().then(setQuizzes);
   useEffect(() => {
     void reload();
     // récupère ce qui a été modifié sur un autre appareil
     if (getCloudKey()) void pull().then((n) => { if (n) void reload(); });
+    return onQuizChange(() => { void reload(); });
   }, []);
 
   const create = async () => {
     const q = newQuiz();
     await saveQuiz(q);
     go(`/edit/${q.id}`);
+  };
+  const remove = async (q: Quiz) => {
+    // ses dernières modifications doivent être en ligne pour rester dans l'historique
+    if (getCloudKey()) await flush();
+    const kept = getCloudKey() && cloudState().status !== 'error';
+    if (!confirm(`Supprimer « ${q.title || 'Sans titre'} » ?${kept ? ' (il restera dans les anciennes versions)' : ' (définitif)'}`)) return;
+    await deleteQuiz(q.id);
+    await reload();
   };
   const addSample = async () => {
     const q = makeSampleQuiz();
@@ -87,6 +98,7 @@ export function LibraryPage() {
                 <div className="quiz-cover" style={{ background: 'var(--bg)' }}>{cover ? <img src={cover} alt="" /> : '❓'}</div>
                 <b style={{ color: 'var(--fg)' }}>{plain(q.title) || 'Sans titre'}</b>
                 <div className="small muted">{q.questions.length} question{q.questions.length > 1 ? 's' : ''} · {types}</div>
+                <div className="small muted">Modifié le {new Date(q.updatedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</div>
                 <div className="row">
                   <button className="btn btn-primary grow" onClick={() => go(`/run/${q.id}`)} disabled={!q.questions.length}>▶ Jouer</button>
                   <button className="btn" onClick={() => go(`/edit/${q.id}`)}>Modifier</button>
@@ -95,8 +107,9 @@ export function LibraryPage() {
                 {menu === q.id && (
                   <div className="row anim-fade">
                     <button className="btn btn-sm" onClick={async () => { await duplicateQuiz(q); setMenu(null); await reload(); }}>Dupliquer</button>
+                    <button className="btn btn-sm" onClick={() => { setVersionsOf(q); setMenu(null); }}>🕘 Anciennes versions</button>
                     <button className="btn btn-sm" onClick={() => download(`${(q.title || 'quiz').replace(/[^\w\- ]+/g, '')}.ouizz.json`, exportQuizzes([q]))}>Exporter</button>
-                    <button className="btn btn-sm btn-danger" onClick={async () => { if (confirm(`Supprimer « ${q.title || 'Sans titre'} » ? (définitif)`)) { await deleteQuiz(q.id); await reload(); } }}>Supprimer</button>
+                    <button className="btn btn-sm btn-danger" onClick={() => void remove(q)}>Supprimer</button>
                   </div>
                 )}
               </div>
@@ -113,7 +126,8 @@ export function LibraryPage() {
         </p>
       </div>
       {textOpen && <TextImport onClose={() => setTextOpen(false)} />}
-      {cloudOpen && <CloudPanel onClose={() => setCloudOpen(false)} onSynced={reload} />}
+      {cloudOpen && <CloudPanel onClose={() => setCloudOpen(false)} onSynced={reload} onVersions={() => { setCloudOpen(false); setVersionsOf('tous'); }} />}
+      {versionsOf && <VersionsModal quiz={versionsOf === 'tous' ? undefined : quizzes?.find((q) => q.id === versionsOf.id) ?? versionsOf} onClose={() => setVersionsOf(null)} onRestored={reload} />}
       {reports && <Reports reports={reports} onClose={() => setReports(null)} onDelete={async (id) => { await deleteReport(id); setReports(await listReports()); }} />}
     </div>
   );
@@ -178,7 +192,7 @@ function useCloud() {
   return cloudState();
 }
 
-function CloudPanel({ onClose, onSynced }: { onClose: () => void; onSynced: () => void }) {
+function CloudPanel({ onClose, onSynced, onVersions }: { onClose: () => void; onSynced: () => void; onVersions: () => void }) {
   const cloud = useCloud();
   const key = getCloudKey();
   const [mode, setMode] = useState<'menu' | 'enter'>('menu');
@@ -236,6 +250,7 @@ function CloudPanel({ onClose, onSynced }: { onClose: () => void; onSynced: () =
           </div>
           <div className="row">
             <button className="btn" disabled={busy || cloud.status === 'syncing'} onClick={async () => { setBusy(true); const n = await pull(); onSynced(); setBusy(false); setMsg(n ? `${n} quiz mis à jour depuis la sauvegarde.` : 'Tout est à jour.'); }}>Synchroniser maintenant</button>
+            <button className="btn" onClick={onVersions} title="Retrouver un quiz supprimé ou une ancienne version">🕘 Anciennes versions</button>
             <span className="spacer" />
             <button className="btn btn-sm btn-ghost" onClick={() => { if (confirm('Arrêter la sauvegarde en ligne sur cet appareil ? (Les quiz déjà sauvegardés restent en ligne ; tu pourras les récupérer avec ton code.)')) disableCloud(); }}>Désactiver sur cet appareil</button>
           </div>
